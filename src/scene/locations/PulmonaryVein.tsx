@@ -7,7 +7,7 @@ import type { LocationDef, LocationProps } from '../types';
 import { PALETTE } from '../palette';
 import { BloodCells } from '../shared/BloodCells';
 import { ChamberGlimpse } from './vessels/ChamberGlimpse';
-import { laneFor, type V3 } from './vessels/common';
+import { laneFor, onWall, type V3 } from './vessels/common';
 import { Spots, type SpotDef } from './vessels/Spots';
 import { VesselWall } from './vessels/VesselWall';
 import { WallOpening } from './vessels/WallOpening';
@@ -17,6 +17,7 @@ import {
   PV_AHEAD_ANCHOR,
   PV_ALL_HOLES,
   PV_MERGE_ANCHOR,
+  PV_MERGE_INDEX,
   PV_TRIBUTARIES,
   PV_WBC_CENTER,
   PV_WBC_SPOT,
@@ -31,9 +32,9 @@ const WALL_A = '#e07488';
 const WALL_B = '#c95a72';
 
 const SPOTS: SpotDef[] = [
-  { anchor: 'pv-merge', position: PV_MERGE_ANCHOR },
+  { anchor: 'pv-merge', position: PV_MERGE_ANCHOR, focus: { at: onWall(PV, PV_TRIBUTARIES[PV_MERGE_INDEX].hole, 0.4), w: 2, h: 1.9 } },
   { anchor: 'pv-ahead', position: PV_AHEAD_ANCHOR },
-  { anchor: 'pv-wbc', position: PV_WBC_SPOT, size: 0.55 },
+  { anchor: 'pv-wbc', position: PV_WBC_SPOT, size: 0.55, focus: { at: PV_WBC_CENTER, w: 1.4, h: 1.3 } },
 ];
 
 function PulmonaryVeinScene(props: LocationProps) {

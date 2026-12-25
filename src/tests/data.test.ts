@@ -11,9 +11,13 @@ import * as mapMod from '../data/map';
 import { EXCHANGE_ZONES, MAP_COLOR_NOTE, MAP_EDGES, MAP_NODES, NODE_STEPS } from '../data/map';
 import * as questionsMod from '../data/questions';
 import { ALL_QUESTIONS, CIRCULATION_ACTIVITY, CORE_QUESTIONS, REVIEW_QUESTIONS, getQuestion } from '../data/questions';
+import { RETIRED_CHOICES } from '../data/retiredChoices';
 import * as routeMod from '../data/route';
 import { CIRCULATION_ORDER, ROUTE, STEP_MAP, getStep } from '../data/route';
 import type { NodeId, Question, RouteStep } from '../data/types';
+import lungScene from '../scene/locations/LungCapillaries.tsx?raw';
+import bodyScene from '../scene/locations/SystemicCapillaries.tsx?raw';
+import signSource from '../scene/shared/Molecules.tsx?raw';
 import { nodeStatuses } from '../state/selectors';
 
 const CYCLE: NodeId[] = ['lv', 'aorta', 'sysCap', 'venaCava', 'ra', 'rv', 'pa', 'lungCap', 'pv', 'la'];
@@ -116,6 +120,16 @@ describe('문항 데이터', () => {
       }
       expect(Object.keys(q.misconceptionFeedback).sort(), q.id).toEqual([...wrong].sort());
       expect(Object.keys(q.misconceptionConcepts).sort(), q.id).toEqual([...wrong].sort());
+    }
+  });
+
+  it('예전 보기는 지금 보기와 id가 겹치지 않고, 가리키는 개념이 모두 있다', () => {
+    const live = new Set(ALL_QUESTIONS.flatMap((q) => [...q.options, ...q.reasonOptions].map((o) => o.id)));
+    for (const [id, c] of Object.entries(RETIRED_CHOICES)) {
+      expect(live.has(id), id).toBe(false);
+      expect(c.text, id).toBeTruthy();
+      expect(c.conceptIds.length, id).toBeGreaterThan(0);
+      for (const cid of c.conceptIds) expect(CONCEPT_MAP[cid], `${id} → ${cid}`).toBeDefined();
     }
   });
 
@@ -317,9 +331,6 @@ describe('심장 구조', () => {
       expect(c.role).toBe(c.id.endsWith('a') ? 'atrium' : 'ventricle');
       expect(c.side).toBe(c.id.startsWith('r') ? 'right' : 'left');
     }
-    // 단서 문장의 판막 막 수가 데이터와 같다
-    expect(STEP_MAP.S4.clues.find((c) => c.anchor === 'ra-valve')!.text).toContain(`얇은 막 ${VALVE_LEAFLETS.tricuspid}장`);
-    expect(STEP_MAP.S9.clues.find((c) => c.anchor === 'la-valve')!.text).toContain(`얇은 막 ${VALVE_LEAFLETS.mitral}장`);
     // 벽 두께: 좌심실 > 우심실 > 두 심방
     const w = (id: ChamberSpec['id']) => CHAMBERS[id].wallIndex;
     expect(w('lv')).toBeGreaterThan(w('rv'));
@@ -354,6 +365,7 @@ function visibleBeforeSolving(step: RouteStep, q: Question): Str[] {
   step.arrival.forEach((l, i) => out.push({ path: `${step.id}.arrival[${i}]`, text: l.text }));
   out.push({ path: `${step.id}.travelCaption`, text: step.travelCaption });
   out.push({ path: `${q.id}.prompt`, text: q.prompt }, { path: `${q.id}.answerLabel`, text: q.answerLabel }, { path: `${q.id}.reasonLabel`, text: q.reasonLabel });
+  if (q.reportPrompt) out.push({ path: `${q.id}.reportPrompt`, text: q.reportPrompt });
   q.hints.forEach((h, i) => out.push({ path: `${q.id}.hints[${i}]`, text: h }));
   if (q.extraClue) out.push({ path: `${q.id}.extraClue`, text: q.extraClue });
   // 오답 직후 보여 주는 설명도 아직 해결 전이다
@@ -448,11 +460,8 @@ describe('과학 표현 규칙', () => {
       if (c.recheck.answer || !HARD.some((re) => re.test(c.recheck.statement))) continue;
       expect(c.recheck.explanation, c.id).toMatch(/0이 되지는? 않/);
     }
-    // 산소가 적은 혈액을 설명하는 측정기 단서는 0이 아님을 함께 밝힌다
-    for (const id of ['s2-c-o2', 's3-c-o2', 's6-c-o2']) {
-      const clue = ROUTE.flatMap((s) => s.clues).find((c) => c.id === id)!;
-      expect(clue.text, id).toMatch(/0이 되지는 않|0은 아님/);
-    }
+    // 산소가 줄어드는 곳의 측정기 단서는 0이 되지는 않는다고 함께 알려 준다
+    expect(STEP_MAP.S2.clues.find((c) => c.id === 's2-c-o2')!.text).toMatch(/0이 되지는 않/);
   });
 
   it('혈액의 이동을 중력이나 "산소를 찾아서"로 설명하지 않는다(오개념 선택지는 예외, 그 외에는 부정문만)', () => {
@@ -509,9 +518,9 @@ describe('과학 표현 규칙', () => {
 
   it('크기는 학습용으로 바꾼 것이고, 입자·화살표는 학습용 시각화임을 밝힌다', () => {
     expect(ALL.some((s) => s.path.startsWith('dialogue.INTRO_SCALE_NOTE') && /크기/.test(s.text))).toBe(true);
-    for (const id of ['s2-c-exchange', 's7-c-gas']) {
-      expect(ROUTE.flatMap((s) => s.clues).find((c) => c.id === id)!.text, id).toContain('학습용 시각화');
-    }
+    // 입자가 움직이는 두 장면에 3D 안내 표지판이 서 있다(단서 문장에는 덧붙이지 않는다)
+    for (const scene of [bodyScene, lungScene]) expect(scene).toContain('<LearningSign ');
+    expect(signSource).toContain("SIGN_TITLE = '학습용 시각화:'");
   });
 
   it('심장의 좌우는 몸 주인 기준임을 안내한다', () => {

@@ -51,6 +51,8 @@ function QuizForm({ formKey, q, step, answerIds, reasonIds }: FormProps) {
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const reopenRef = useRef<HTMLButtonElement>(null);
+  const lastHintRef = useRef<HTMLLIElement>(null);
+  const hintsBefore = useRef(hintsRevealed);
 
   useEffect(() => {
     drafts.set(formKey, { answer, reason });
@@ -62,9 +64,18 @@ function QuizForm({ formKey, q, step, answerIds, reasonIds }: FormProps) {
     else titleRef.current?.focus({ preventScroll: true });
   }, [collapsed]);
 
+  // 새로 연 힌트가 아래 버튼 줄에 가리지 않게 보이는 곳까지 스크롤한다.
+  useEffect(() => {
+    if (hintsRevealed > hintsBefore.current) lastHintRef.current?.scrollIntoView({ block: 'nearest' });
+    hintsBefore.current = hintsRevealed;
+  }, [hintsRevealed]);
+
+  const [question, ...details] = q.prompt.split('\n');
   const isReview = q.kind === 'review';
   const ready = !!answer && !!reason;
   const totalHints = q.hints.length;
+  // 제출 버튼이 다음에 할 일을 직접 알려 준다
+  const submitLabel = submitting ? '제출 중…' : ready ? '제출' : answer || reason ? '하나 더 골라요' : '하나씩 골라요';
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -76,7 +87,7 @@ function QuizForm({ formKey, q, step, answerIds, reasonIds }: FormProps) {
   };
 
   return (
-    <section className={`quiz panel${collapsed ? ' is-collapsed' : ''}${isReview ? ' is-review' : ''}`} aria-labelledby="quiz-title">
+    <section className={`quiz panel${collapsed ? ' is-collapsed' : ''}`} aria-labelledby="quiz-title">
       {collapsed && (
         <div className="quiz-mini">
           <p className="quiz-mini-status">
@@ -98,66 +109,59 @@ function QuizForm({ formKey, q, step, answerIds, reasonIds }: FormProps) {
       <div className="quiz-inner" hidden={collapsed}>
         <div className="quiz-head">
           <p className={`quiz-kind${isReview ? ' is-review' : ''}`}>
-            {isReview ? (
-              <>
-                <Icon name="star" size={18} filled />
-                보너스 복습 — 틀려도 오답 수가 늘지 않아요
-              </>
-            ) : (
-              <>
-                <Icon name="hint" size={18} />
-                핵심 추론 {step.order}/{CORE_STEPS.length} · 위치와 근거를 함께 골라요
-              </>
-            )}
+            <Icon name={isReview ? 'star' : 'hint'} size={18} filled={isReview} />
+            {isReview ? '보너스 복습 · 오답 수에 영향 없음' : `핵심 추론 ${step.order}/${CORE_STEPS.length}`}
           </p>
-          <button type="button" className="btn btn-ghost quiz-collapse" onClick={() => setQuizCollapsed(true)}>
-            <Icon name="down" size={20} />
-            관찰하러 잠시 접기
+          <button type="button" className="btn btn-ghost btn-small quiz-collapse" onClick={() => setQuizCollapsed(true)}>
+            <Icon name="down" size={18} />
+            잠시 접기
           </button>
         </div>
 
         <h2 id="quiz-title" ref={titleRef} tabIndex={-1} className="quiz-prompt">
-          {q.prompt}
+          {question}
         </h2>
+        {details.length > 0 && (
+          <ul className="quiz-details">
+            {details.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+        )}
 
         <form className="quiz-form" onSubmit={onSubmit}>
           <ChoiceGroup name={`${formKey}|a`} legend={q.answerLabel} ids={answerIds} choices={q.options} value={answer} onChange={setAnswer} />
           <ChoiceGroup name={`${formKey}|r`} legend={q.reasonLabel} ids={reasonIds} choices={q.reasonOptions} value={reason} onChange={setReason} />
 
           <div className="quiz-hints">
-            <div className="quiz-hint-bar">
-              <button
-                type="button"
-                className="btn btn-ghost quiz-hint-btn"
-                disabled={hintsRevealed >= totalHints}
-                onClick={() => revealHint(q.id)}
-              >
-                <Icon name="hint" />
-                {hintsRevealed >= totalHints ? '힌트를 모두 열었어요' : `힌트 보기 (${hintsRevealed}/${totalHints})`}
-              </button>
-              <span className="quiz-hint-note">힌트를 써도 오답 수는 늘지 않아요</span>
-            </div>
+            <p className="quiz-hint-note">힌트를 써도 오답 수는 늘지 않아요.</p>
             <ol className="quiz-hint-list" aria-live="polite">
               {q.hints.slice(0, hintsRevealed).map((h, i) => (
-                <li key={i}>
+                <li key={i} ref={i === hintsRevealed - 1 ? lastHintRef : undefined}>
                   <strong>힌트 {i + 1}</strong> {h}
                 </li>
               ))}
             </ol>
           </div>
 
-          {!ready && (
-            <p className="quiz-need">
-              ‘{q.answerLabel}’과 ‘{q.reasonLabel}’에서 하나씩 고르면 제출할 수 있어요.
-            </p>
-          )}
           <div className="quiz-actions">
+            <button
+              type="button"
+              className="btn btn-ghost quiz-hint-btn"
+              disabled={hintsRevealed >= totalHints}
+              aria-label={`힌트 ${hintsRevealed}/${totalHints}${hintsRevealed >= totalHints ? ', 모두 열었어요' : ', 하나 더 보기'}`}
+              title="힌트를 써도 오답 수는 늘지 않아요"
+              onClick={() => revealHint(q.id)}
+            >
+              <Icon name="hint" size={20} />
+              힌트 {hintsRevealed}/{totalHints}
+            </button>
             <button type="button" className="btn btn-ghost" onClick={backToObserve}>
-              <Icon name="search" />
+              <Icon name="search" size={20} />
               단서 다시 보기
             </button>
             <button type="submit" className="btn btn-primary quiz-submit" disabled={!ready || submitting}>
-              {submitting ? '제출 중…' : '제출'}
+              {submitLabel}
             </button>
           </div>
         </form>
@@ -175,6 +179,14 @@ interface GroupProps {
   onChange: (id: string) => void;
 }
 
+/** 짧은 선택지는 두 줄로 나란히 놓아 한 화면에 담는다(아주 짧으면 항상, 조금 길면 패널이 넓을 때만) */
+function columnsClass(choices: Choice[]): string {
+  const longest = Math.max(...choices.map((c) => c.text.length));
+  if (longest <= 6) return ' is-pairs';
+  if (longest <= 10) return ' is-pairs-wide';
+  return '';
+}
+
 function ChoiceGroup({ name, legend, ids, choices, value, onChange }: GroupProps) {
   return (
     <fieldset className="quiz-group">
@@ -182,7 +194,7 @@ function ChoiceGroup({ name, legend, ids, choices, value, onChange }: GroupProps
         {legend}
         <span className="quiz-legend-state">{value ? '✓ 골랐어요' : '하나를 골라요'}</span>
       </legend>
-      <div className="quiz-options">
+      <div className={`quiz-options${columnsClass(choices)}`}>
         {ids.map((id, i) => {
           const c = choices.find((o) => o.id === id);
           if (!c) return null;
@@ -194,11 +206,6 @@ function ChoiceGroup({ name, legend, ids, choices, value, onChange }: GroupProps
                 {MARKS[i] ?? i + 1}
               </span>
               <span className="quiz-option-text">{c.text}</span>
-              {checked && (
-                <span className="quiz-option-check" aria-hidden="true">
-                  <Icon name="check" size={18} />
-                </span>
-              )}
             </label>
           );
         })}

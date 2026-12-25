@@ -7,7 +7,7 @@ import { GAME_CONFIG } from '../data/config';
 import { CIRCULATION_ACTIVITY, getQuestion } from '../data/questions';
 import { ROUTE, STEP_MAP } from '../data/route';
 import type { NodeId, Question } from '../data/types';
-import { buildReport } from '../report/buildReport';
+import { buildReport, groupByStatus } from '../report/buildReport';
 import { reportToText } from '../report/reportText';
 import * as L from '../state/logic';
 import { choiceText, recheckConceptIds } from '../state/selectors';
@@ -111,7 +111,8 @@ describe('진행 중 보고서', () => {
     g = solve(g); // R1
     g = submitIds(g, 's2-a-lungcap', 's2-r-alveoli'); // S2 오답(미해결 상태로 저장)
 
-    const r = report(g, g.startedAt + 5 * 60_000);
+    // 탐험 시간은 마지막 활동(5분째)까지만 잰다. 한 시간 뒤에 열어 보아도 그대로다.
+    const r = buildReport({ ...L.toRecord(g), updatedAt: g.startedAt + 5 * 60_000 }, g.startedAt + 60 * 60_000);
     expect(r.title).toBe('탐험 중간 기록');
     expect(r.complete).toBe(false);
     expect(r.elapsedMinutes).toBe(5);
@@ -160,8 +161,22 @@ describe('진행 중 보고서', () => {
     expect(r.zones.map((z) => z.name).slice(0, 2)).toEqual(['좌심실', '아직 밝혀내지 못한 구역']);
     expect(r.core).toMatchObject({ solved: 1, 'wrong-then-solved': 1, 'needs-review': 1, unchecked: 8, total: 10 });
     expect(r.review).toEqual({ answered: 1, correctFirst: 1, total: 6 });
+    // 구역별 학습 상태는 같은 상태끼리 묶고, 아직 풀지 않은 곳은 번호만 보여 준다
+    expect(groupByStatus(r.zones).map((x) => [x.status, x.rows.map((z) => z.short)])).toEqual([
+      ['wrong-then-solved', ['1단계 좌심실']],
+      ['needs-review', ['2단계']],
+      ['unchecked', ['3단계', '4단계', '5단계', '6단계', '7단계', '8단계', '9단계', '10단계']],
+    ]);
 
     const text = reportToText(r);
+    expect(text.split('\n').slice(3, 9)).toEqual([
+      '[핵심 10단계] 해결 1/10',
+      '  ↻ 처음에는 오답, 이후 해결 1곳: 1단계 좌심실',
+      '  ! 보충 학습 필요 1곳: 2단계',
+      '  ○ 아직 확인하지 않음 8곳',
+      '[복습 6개] 응답 1/6',
+      '  ✓ 처음부터 정답 1개: 적혈구',
+    ]);
     expect(text).toContain('탐험 중간 기록');
     expect(text).toContain('(해결하면 공개됩니다)');
     expect(text).toContain(`나의 첫 답: ${choiceText(q2, 's2-a-lungcap')} / ${choiceText(q2, 's2-r-alveoli')}`);
@@ -232,7 +247,38 @@ describe('위치는 맞혔지만 근거가 틀린 경우', () => {
     expect(s1.firstFeedback).toEqual([getQuestion('q-s1').misconceptionFeedback['s1-r-oxygen']]);
     expect(r.zones[0].reasonOnly).toBe(true);
     expect(r.zones[1].reasonOnly).toBe(false);
-    expect(reportToText(r)).toContain('위치는 맞혔지만 근거 확인이 필요함');
+    // 위치만 맞힌 문제에만 붙는다
+    const text = reportToText(r);
+    expect(text).toContain('- 1단계 · 좌심실 (위치는 맞혔지만 근거 확인이 필요함)\n');
+    expect(text).toContain(`- 2단계 · ${STEP_MAP.S2.solvedName}\n`);
+  });
+});
+
+describe('문제를 고친 뒤에 다시 연 기록', () => {
+  it('지금은 없는 보기를 골랐던 기록도 그때 고른 말과 개념을 그대로 보여 준다', () => {
+    let g = advanceTo(startGame('rep-old'), 'S5');
+    g = submitIds(g, 's5-a-la', 's5-r-tolung');
+    g = finishGame(proceed(g));
+    // 예전 판에서 '폐동맥'을 골랐던 것처럼 바꾼다
+    const old = <T extends { selectedAnswer: string }>(x: T): T => (x.selectedAnswer === 's5-a-la' ? { ...x, selectedAnswer: 's5-a-pa' } : x);
+    const rec = L.toRecord(g);
+    const r = buildReport({ ...rec, responses: rec.responses.map(old), firstResponses: { ...rec.firstResponses, 'q-s5': old(rec.firstResponses['q-s5']) } }, rec.updatedAt);
+    expect(r.wrongItems).toHaveLength(1);
+    expect(r.wrongItems[0]).toMatchObject({ firstAnswerText: '폐동맥', conceptIds: ['heart-chambers'] });
+    expect(r.conceptGroups.map((c) => c.concept.id)).toEqual(['heart-chambers']);
+  });
+
+  it('결과에는 어느 구역의 문제였는지 알 수 있는 문장을 쓰고, 목록이 딸린 문제는 줄을 나눠 적는다', () => {
+    let g = advanceTo(startGame('rep-prompt'), 'S6');
+    g = proceed(submitIds(g, 's6-a-aorta', 's6-r-out'));
+    g = advanceTo(g, 'R5');
+    g = proceed(submitIds(g, 'r5-a-swapab', 'r5-r-backflow'));
+    const r = report(g);
+    expect(r.wrongItems.map((i) => i.prompt)).toEqual([getQuestion('q-s6').reportPrompt, getQuestion('q-r5').prompt]);
+    expect(getQuestion('q-s6').prompt).not.toContain('심장');
+    const text = reportToText(r).split('\n');
+    const at = text.findIndex((l) => l.startsWith('  문제: 홀로그램'));
+    expect(text.slice(at + 1, at + 4).map((l) => l.trim()[0])).toEqual(['A', 'B', 'C']);
   });
 });
 
@@ -361,6 +407,13 @@ describe('재시작과 탈출', () => {
     expect(text).toContain(`정답 설명: ${getQuestion('q-s1').explanation}`);
     expect(text).not.toContain('마지막 재확인:');
     expect(text).toContain('완료(처음부터 정답)');
+  });
+
+  it('탈출한 뒤에는 다음 날 다시 열어 보아도 탐험 시간이 늘어나지 않는다', () => {
+    const g = finishGame(startGame('rep-time'));
+    const record = { ...L.toRecord(g), escapedAt: g.startedAt + 42 * 60_000 };
+    expect(buildReport(record, g.startedAt + 43 * 60_000).elapsedMinutes).toBe(42);
+    expect(buildReport(record, g.startedAt + 24 * 60 * 60_000).elapsedMinutes).toBe(42);
   });
 });
 

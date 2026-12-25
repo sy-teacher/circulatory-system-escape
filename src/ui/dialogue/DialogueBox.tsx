@@ -192,11 +192,13 @@ function DialogueCard({ line, lineKey, index, total, kind, remembered }: CardPro
         <div className="dlg-actions" onClick={(e) => e.stopPropagation()}>
           {remembered && (
             <button type="button" className="btn btn-secondary" onClick={passRemembered}>
-              통과하기 ▶
+              통과하기
+              <Icon name="skip" size={18} />
             </button>
           )}
           <button type="button" className="btn btn-primary dlg-next" onClick={handleAdvance}>
-            {typer.done ? (isLast ? '계속 ▶' : '다음 ▶') : '다음 ▶'}
+            {typer.done && isLast ? '계속' : '다음'}
+            <Icon name="right" size={18} />
             <span className="visually-hidden">{typer.done ? '' : ' (문장 모두 보기)'}</span>
           </button>
         </div>

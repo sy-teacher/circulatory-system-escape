@@ -34,11 +34,6 @@
   gap: 8px;
   margin-top: 8px;
 }
-.webgl-notice-actions .btn:not(.btn-secondary) {
-  color: #2b2333;
-  border-color: #c9a640;
-  background: #fff;
-}
 
 /* ── 간소화 학습 모드 무대 ─────────────── */
 .simple-stage {
@@ -59,18 +54,43 @@
   padding-right: calc(var(--right-w, 0px) + 24px);
 }
 
+/* 대화 상자나 단서 카드가 떠 있을 때는 남는 자리로 옮긴다 */
+@media (min-width: 761px) and (min-height: 521px) {
+  .game-main:has(.dlg) .simple-stage {
+    padding: calc(var(--top-row) + 4px) 24px 210px;
+  }
+  .game-main:has(.clue-card) .simple-stage {
+    align-items: flex-end;
+    padding-top: calc(var(--top-row) + 200px);
+    padding-bottom: 16px;
+  }
+  .game-main:has(.clue-card) :is(.simple-help, .simple-note) {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .phase-question :is(.simple-sub, .simple-note),
+  .phase-feedback :is(.simple-sub, .simple-note) {
+    display: none;
+  }
+}
+
 .simple-card {
-  width: min(460px, 100%);
+  width: min(460px * var(--ui) * var(--ui), 100%);
   max-height: 100%;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 14px;
   border-radius: 18px;
   background: var(--paper);
   color: var(--paper-text);
   box-shadow: var(--shadow);
+}
+.simple-card > * {
+  flex: 0 0 auto;
 }
 .simple-head {
   display: flex;
@@ -90,16 +110,17 @@
   margin: 0;
   font-size: var(--fs-base);
 }
-.simple-art {
+/* 자리가 모자라면 글이 아니라 그림이 줄어든다 */
+.simple-card > .simple-art {
   flex: 0 1 auto;
-  min-height: 0;
+  min-height: 96px;
+  max-height: 34vh;
+  aspect-ratio: 320 / 190;
 }
 .simple-svg {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 34vh;
-  border-radius: 12px;
+  height: 100%;
 }
 .simple-svg-tag {
   font-size: 10px;
@@ -110,46 +131,14 @@
   margin: 0;
   line-height: 1.5;
 }
-.simple-clues {
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: #fff;
-  border: 1px solid var(--paper-line);
-}
-.simple-clues-title {
-  margin: 0 0 4px;
-  font-weight: 800;
-  font-size: var(--fs-small);
-}
-.simple-clues ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
+.simple-help {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.simple-clues li {
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1.5px dashed #b8a98f;
-  font-size: var(--fs-small);
-  font-weight: 700;
-}
-.simple-clues li.is-seen {
-  border-style: solid;
-  border-color: #2e9e63;
-  background: #e3f7ea;
-}
-.simple-clues-help {
-  margin: 4px 0 0;
-  color: var(--paper-muted);
-  font-size: var(--fs-small);
+  font-weight: 800;
 }
 .simple-note {
   margin: 0;
   color: var(--paper-muted);
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 
 /* 가벼운 움직임(이동 효과 줄이기에서는 멈춤) */
@@ -197,33 +186,89 @@
   }
 }
 
-/* 세로 휴대폰: 위·아래 패널 사이에 작게 */
+/* 세로 휴대폰: 탐험 상태(와 접힌 단서 목록) 바로 아래에 놓는다 */
 @media (max-width: 760px) and (orientation: portrait) {
-  .simple-stage {
-    align-items: flex-start;
-    padding: calc(60px + env(safe-area-inset-top, 0px)) 8px 100px;
-  }
+  .simple-stage,
   .phase-question .simple-stage,
   .phase-feedback .simple-stage {
-    padding-right: 8px;
+    align-items: flex-start;
+    padding: calc(var(--top-row) + 50px) 8px 8px;
+  }
+  .phase-question .simple-stage {
+    padding-top: calc(var(--top-row) + 108px);
   }
   .simple-card {
-    padding: 8px 10px;
+    max-height: 340px;
+    padding: 10px 12px;
   }
-  .simple-svg {
-    max-height: 22vh;
+  .simple-sub,
+  .simple-note {
+    display: none;
+  }
+  /* 관찰 중에는 위쪽에 펼쳐진 단서 목록 아래, 남는 자리에 */
+  .phase-observe .simple-stage {
+    align-items: flex-end;
+    padding-bottom: calc(8px + var(--safe-bottom));
+  }
+  .phase-observe .simple-card {
+    max-height: calc(44vh - 88px);
+  }
+  .phase-observe .simple-help {
+    display: none;
+  }
+  /* 단서 카드가 아래에 뜨면 접힌 목록 바로 아래로 */
+  .phase-observe .game-main:has(.clue-card) .simple-stage {
+    align-items: flex-start;
+    padding-top: calc(var(--top-row) + 108px);
+  }
+  .game-main:has(.clue-card) .simple-desc {
+    display: none;
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .simple-stage {
-    padding-top: 56px;
-    padding-bottom: 96px;
+    padding-top: calc(var(--top-row) + 4px);
+    padding-bottom: 8px;
   }
-  .simple-svg {
-    max-height: 30vh;
+  .simple-card {
+    padding: 8px 12px;
   }
-  .simple-clues,
+  .simple-sub,
+  .simple-help,
   .simple-note {
     display: none;
+  }
+  /* 문항이나 단서 카드가 오른쪽을 차지할 때는 접힌 단서 목록 아래에 작게 */
+  .phase-question .simple-stage,
+  .phase-feedback .simple-stage,
+  .game-main:has(.clue-card) .simple-stage {
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: calc(var(--top-row) + 72px) 0 8px calc(8px + env(safe-area-inset-left, 0px));
+  }
+  .phase-question .simple-card,
+  .phase-feedback .simple-card,
+  .game-main:has(.clue-card) .simple-card {
+    width: var(--left-w);
+  }
+  .phase-question .simple-desc,
+  .phase-feedback .simple-desc,
+  .game-main:has(.clue-card) .simple-desc {
+    display: none;
+  }
+  /* 대화 중에는 대화 상자 위에 그림만 */
+  .game-main:has(.dlg) .simple-stage {
+    align-items: flex-start;
+    padding: calc(var(--top-row) + 4px) 8px 0;
+  }
+  .game-main:has(.dlg) .simple-card {
+    width: auto;
+    padding: 6px;
+  }
+  .game-main:has(.dlg) .simple-card > :not(.simple-art) {
+    display: none;
+  }
+  .game-main:has(.dlg) .simple-card > .simple-art {
+    height: 96px;
   }
 }

@@ -3,6 +3,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { InstancedMesh, Object3D, Vector3 } from 'three';
+import { sightScale } from '../../focusView';
 import { PALETTE } from '../../palette';
 import { runtime } from '../../runtime';
 import { createRbcGeometry } from '../../shared/cellGeometry';
@@ -92,6 +93,7 @@ export function RoomCells({ sc, lowSpec, reduceMotion }: { sc: ChamberScene; low
       rot[i] += spin[i] * dt;
       tmp.o.position.copy(tmp.p);
       tmp.o.quaternion.setFromAxisAngle(axis[i], rot[i]);
+      tmp.o.scale.setScalar(sightScale(tmp.p));
       tmp.o.updateMatrix();
       im.setMatrixAt(i, tmp.o.matrix);
     }

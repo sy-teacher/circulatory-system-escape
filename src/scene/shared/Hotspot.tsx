@@ -2,7 +2,8 @@ import { Billboard, Html } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Group, Mesh, Vector3 } from 'three';
-import { runtime } from '../runtime';
+import { isFocused, type FocusSpec } from '../focusView';
+import { runtime, type FocusTarget } from '../runtime';
 import { PALETTE } from '../palette';
 
 export interface HotspotProps {
@@ -15,16 +16,22 @@ export interface HotspotProps {
   onSelect: (anchor: string) => void;
   /** 표시 고리 크기 */
   size?: number;
+  /** 확대해서 볼 대상(없으면 고리 둘레) */
+  focus?: FocusSpec;
 }
+
+const _scale = new Vector3();
 
 /**
  * 관찰 지점 표시. 반짝이는 고리 + 접근 가능한 버튼(키보드 Tab으로도 선택 가능).
- * 월드 위치를 runtime.anchors에 기록해 카메라가 이 지점을 바라볼 수 있게 한다.
+ * 확대해서 볼 대상을 runtime.anchors에 기록해 카메라가 이 지점을 바라볼 수 있게 한다.
  */
-export function Hotspot({ anchor, position, active, observed, label, onSelect, size = 0.7 }: HotspotProps) {
+export function Hotspot({ anchor, position, active, observed, label, onSelect, size = 0.7, focus }: HotspotProps) {
   const group = useRef<Group>(null);
+  const mark = useRef<Group>(null);
   const ring = useRef<Mesh>(null);
-  const world = useRef(new Vector3());
+  const button = useRef<HTMLButtonElement>(null);
+  const target = useRef<FocusTarget>({ at: new Vector3(), w: 1, h: 1, clear: 1 });
 
   useEffect(() => {
     return () => {
@@ -35,8 +42,18 @@ export function Hotspot({ anchor, position, active, observed, label, onSelect, s
   useFrame(() => {
     const g = group.current;
     if (!g) return;
-    g.getWorldPosition(world.current);
-    runtime.anchors.set(anchor, world.current);
+    const t = target.current;
+    g.getWorldPosition(t.at);
+    const k = g.getWorldScale(_scale).x;
+    if (focus?.at && g.parent) g.parent.localToWorld(t.at.set(...focus.at));
+    t.w = (focus?.w ?? size * 1.7) * k;
+    t.h = (focus?.h ?? size * 1.7) * k;
+    t.clear = focus?.clear ?? 1;
+    runtime.anchors.set(anchor, t);
+    // 대상을 확대해서 보는 동안에는 고리와 버튼이 그 대상을 가리지 않게 감춘다
+    const hidden = !!focus?.at && isFocused(anchor);
+    if (mark.current) mark.current.visible = !hidden;
+    if (button.current) button.current.style.visibility = hidden ? 'hidden' : '';
     if (ring.current) {
       const s = observed ? 1 : 1 + 0.18 * Math.sin(runtime.time * 4);
       ring.current.scale.setScalar(s);
@@ -57,7 +74,7 @@ export function Hotspot({ anchor, position, active, observed, label, onSelect, s
 
   return (
     <group ref={group} position={position}>
-      <Billboard>
+      <Billboard ref={mark}>
         <mesh ref={ring} onClick={click}>
           <torusGeometry args={[size, size * 0.12, 8, 28]} />
           <meshBasicMaterial color={observed ? PALETTE.hotspotDone : PALETTE.hotspot} toneMapped={false} />
@@ -69,6 +86,7 @@ export function Hotspot({ anchor, position, active, observed, label, onSelect, s
       </Billboard>
       <Html center zIndexRange={[20, 0]} style={{ pointerEvents: 'auto' }}>
         <button
+          ref={button}
           type="button"
           className={`hotspot-btn${observed ? ' is-done' : ''}`}
           aria-label={`관찰 지점: ${label ?? anchor}${observed ? ' (확인함)' : ''}`}

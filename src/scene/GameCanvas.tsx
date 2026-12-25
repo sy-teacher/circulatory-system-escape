@@ -190,6 +190,8 @@ function SceneRoot({ game }: { game: GameState }): JSX.Element {
     runtime.yaw = 0;
     runtime.pitch = 0;
     runtime.fov = 62;
+    runtime.shiftX = 0;
+    runtime.shiftY = 0;
     return () => {
       runtime.fade = 0;
     };

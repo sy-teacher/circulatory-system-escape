@@ -2,6 +2,8 @@
 
 .quiz,
 .feedback {
+  /* 패널 좌우 여백. 아래 버튼 줄이 이만큼 밖으로 나가 패널 끝까지 채운다 */
+  --pad: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -9,8 +11,12 @@
   max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 14px 16px 0;
+  padding: 12px var(--pad) 0;
   animation: quiz-in 0.2s ease-out;
+}
+.quiz,
+.feedback {
+  container-type: inline-size;
 }
 @keyframes quiz-in {
   from {
@@ -30,7 +36,7 @@
 .quiz-inner {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .quiz-inner[hidden] {
   display: none;
@@ -38,9 +44,8 @@
 
 .quiz-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
 }
 .quiz-kind {
@@ -52,47 +57,55 @@
   border-radius: 999px;
   background: rgba(255, 207, 63, 0.16);
   color: var(--accent);
+  font-size: var(--fs-small);
   font-weight: 800;
+  line-height: 1.4;
 }
 .quiz-kind.is-review {
   background: var(--st-hint);
   color: #2a1600;
 }
 .quiz-collapse {
-  min-height: 44px;
+  flex: 0 0 auto;
 }
 
 .quiz-prompt {
   margin: 0;
   font-size: var(--fs-large);
   line-height: 1.45;
-  word-break: keep-all;
 }
-.quiz-prompt:focus:not(:focus-visible),
-.fb-title:focus:not(:focus-visible) {
-  outline: none;
+
+/* 문제에 딸린 짧은 목록(세 혈관 A·B·C처럼 한 줄씩 비교할 것) */
+.quiz-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  list-style: none;
+  line-height: 1.5;
 }
 
 .quiz-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .quiz-group {
-  margin: 0;
-  padding: 8px 12px 12px;
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .quiz-legend {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  padding: 0 6px;
+  gap: 2px 8px;
+  padding: 0;
   font-weight: 900;
 }
 .quiz-legend-state {
@@ -101,25 +114,38 @@
   font-weight: 700;
 }
 .quiz-options {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
 }
+.quiz-options.is-pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container (min-width: 345px) {
+  .quiz-options.is-pairs-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 앞의 '가·나·다·라'가 라디오 단추를 겸한다: 고르면 노랗게 채워진다 */
 .quiz-option {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
-  padding: 8px 12px;
+  min-height: 46px;
+  padding: 6px 12px 6px 8px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.06);
+  line-height: 1.45;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.quiz-option:hover {
-  background: rgba(255, 255, 255, 0.12);
+@media (hover: hover) {
+  .quiz-option:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
 }
 .quiz-option.is-checked {
   border-color: var(--accent);
@@ -131,11 +157,12 @@
   outline-offset: 2px;
 }
 .quiz-option input {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  accent-color: var(--accent);
+  opacity: 0;
   cursor: pointer;
 }
 .quiz-option-mark {
@@ -145,38 +172,32 @@
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.14);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  font-size: 14px;
   font-weight: 900;
+  line-height: 1;
+}
+.quiz-option.is-checked .quiz-option-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
 }
 .quiz-option-text {
   flex: 1 1 auto;
   min-width: 0;
-  word-break: keep-all;
   overflow-wrap: anywhere;
-}
-.quiz-option-check {
-  display: inline-flex;
-  flex: 0 0 auto;
-  color: var(--accent);
 }
 
 .quiz-hints {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.quiz-hint-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-.quiz-hint-btn {
-  border-color: rgba(255, 209, 102, 0.6);
+  gap: 6px;
 }
 .quiz-hint-note {
+  margin: 0;
   color: var(--panel-muted);
+  font-size: var(--fs-small);
 }
 .quiz-hint-list {
   list-style: none;
@@ -189,15 +210,16 @@
 .quiz-hint-list li {
   padding: 8px 12px;
   border-radius: 12px;
-  border-left: 4px solid var(--st-hint);
-  background: rgba(255, 209, 102, 0.12);
+  background: rgba(255, 209, 102, 0.14);
+  /* 새 힌트로 스크롤할 때 아래 버튼 줄(좁은 화면·큰 글자에서는 두 줄)만큼 띄운다 */
+  scroll-margin-bottom: 140px;
 }
 .quiz-hint-list strong {
   margin-right: 4px;
   color: var(--st-hint);
 }
 
-/* 제출 버튼 줄은 패널 아래에 붙어 있어 긴 문항에서도 항상 보인다 */
+/* 버튼 줄은 패널 아래에 붙어 있어 긴 문항에서도 항상 보인다 */
 .quiz-actions,
 .fb-actions {
   position: sticky;
@@ -205,24 +227,32 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 -16px;
-  padding: 10px 16px calc(14px + var(--safe-bottom));
+  margin: 0 calc(-1 * var(--pad));
+  padding: 10px var(--pad) calc(14px + var(--safe-bottom));
   background: var(--panel-bg-solid);
   border-top: 1px solid var(--panel-border);
+  /* 버튼 줄 아래로 내용이 더 있다는 것을 알려 주는 그림자 */
+  box-shadow: 0 -14px 18px -8px rgba(12, 6, 20, 0.75);
+}
+.quiz-actions .btn {
+  padding-inline: 12px;
+}
+.quiz-hint-btn {
+  border-color: rgba(255, 209, 102, 0.6);
+}
+.quiz-hint-btn .ui-icon {
+  color: var(--st-hint);
+}
+.quiz-actions .quiz-submit {
+  flex: 1 1 118px;
+}
+.quiz-submit:not(:disabled) {
+  font-size: var(--fs-large);
 }
 .fb-actions {
   justify-content: flex-end;
-}
-.quiz-submit {
-  min-width: 140px;
-  font-size: var(--fs-large);
-}
-.quiz-need {
-  margin: 0;
-  color: var(--panel-muted);
 }
 
 .quiz-mini {
@@ -241,11 +271,14 @@
 }
 
 /* ── 응답 후 설명 ───────────────────── */
+.feedback {
+  gap: 10px;
+}
 .fb-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 6px 10px;
   margin: 0;
   font-size: var(--fs-large);
 }
@@ -253,7 +286,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 12px;
+  padding: 3px 12px;
   border-radius: 999px;
   font-size: var(--fs-base);
   font-weight: 900;
@@ -278,20 +311,20 @@
 .fb-speech {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
 }
 .fb-speech .portrait {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   border-radius: 16px;
   border-width: 2px;
 }
 .fb-speech-text {
   flex: 1 1 auto;
   margin: 0;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.08);
+  padding: 8px 14px;
+  border-radius: 4px 14px 14px 14px;
+  background: rgba(255, 255, 255, 0.1);
 }
 .fb-speaker {
   display: block;
@@ -312,10 +345,11 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 7px 12px 7px 10px;
   border-radius: 12px;
-  border: 2px solid transparent;
+  border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.06);
+  line-height: 1.45;
 }
 .fb-checks li.is-ok {
   border-color: rgba(89, 217, 142, 0.55);
@@ -328,8 +362,8 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
 }
 .is-ok .fb-check-icon {
@@ -349,6 +383,7 @@
   color: var(--panel-muted);
 }
 
+/* 설명 상자: 색으로 종류를 구분한다(청록=개념 설명, 파랑=다시 생각할 점, 노랑=추가 단서) */
 .fb-explain,
 .fb-misc,
 .fb-extra,
@@ -357,38 +392,35 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 12px;
-  border-left: 4px solid;
 }
 .fb-explain {
-  border-color: var(--accent-2);
-  background: rgba(79, 214, 196, 0.12);
+  background: rgba(79, 214, 196, 0.16);
 }
 .fb-explain p {
   margin: 0;
 }
 .fb-misc {
-  border-color: var(--st-solved);
-  background: rgba(127, 184, 255, 0.12);
+  background: rgba(127, 184, 255, 0.16);
 }
 .fb-extra {
   display: flex;
   gap: 8px;
-  border-color: var(--accent);
-  background: rgba(255, 207, 63, 0.12);
+  background: rgba(255, 207, 63, 0.14);
 }
 .fb-extra .ui-icon {
   flex: 0 0 auto;
   margin-top: 3px;
   color: var(--accent);
 }
+.fb-extra strong {
+  color: var(--accent);
+}
 .fb-return {
-  border-color: var(--st-review);
-  background: rgba(255, 143, 107, 0.16);
+  background: rgba(255, 143, 107, 0.2);
   font-weight: 800;
 }
 .fb-answer {
-  border-color: var(--st-first);
-  background: rgba(89, 217, 142, 0.12);
+  background: rgba(89, 217, 142, 0.16);
 }
 .fb-answer p {
   margin: 0;
@@ -402,15 +434,12 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
-}
-.fb-counter .hud-hearts {
-  display: inline-flex;
-  gap: 2px;
-  color: var(--accent-3);
+  gap: 2px 10px;
+  margin: 0;
 }
 .fb-counter-note {
   color: var(--panel-muted);
+  font-size: var(--fs-small);
 }
 .fb-map-note {
   display: flex;
@@ -437,29 +466,125 @@
   font-weight: 700;
 }
 
-/* 좁은 화면: 아래쪽 시트 */
+/* 교실 노트북처럼 낮은 화면: 보기를 조금 촘촘하게 놓아 한눈에 들어오게 */
+@media (min-width: 761px) and (max-height: 760px) {
+  .quiz-form {
+    gap: 10px;
+  }
+  .quiz-options {
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .quiz-option {
+    min-height: 44px;
+    padding-block: 5px;
+  }
+}
+
+/* 더 낮은 화면(1366×768 노트북): 문항과 버튼이 스크롤 없이 들어오게 */
+@media (min-width: 761px) and (min-height: 521px) and (max-height: 700px) {
+  .quiz:not(.is-collapsed) {
+    padding-top: 10px;
+  }
+  .quiz-inner,
+  .quiz-form {
+    gap: 8px;
+  }
+  .quiz-options {
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .quiz-option {
+    min-height: 41px;
+    padding-block: 4px;
+    line-height: 1.4;
+  }
+  /* 처음 설명에서 이미 들은 말이라 자리가 모자라면 접는다 */
+  .quiz-hint-note {
+    display: none;
+  }
+  .quiz-hints:not(:has(li)) {
+    display: none;
+  }
+  .quiz-actions,
+  .fb-actions {
+    padding-block: 8px 10px;
+  }
+}
+
+/* 좁은 패널: 아이콘과 여백을 줄여 버튼 세 개를 한 줄에, 짧은 보기를 두 개씩 담는다 */
+@container (max-width: 420px) {
+  .quiz-actions .btn .ui-icon {
+    display: none;
+  }
+  .quiz-actions .btn {
+    padding-inline: 10px;
+  }
+  .quiz-options.is-pairs-wide .quiz-option {
+    gap: 8px;
+    padding-inline: 6px;
+  }
+  /* 설명 아래 버튼은 줄을 꽉 채워 누르기 쉽게 */
+  .fb-actions .btn {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+  }
+  .is-large-text .fb-actions .btn .ui-icon {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape) {
+  .fb-speech .portrait {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+}
+/* 더 좁은 패널(작은 태블릿) */
+@container (max-width: 330px) {
+  .quiz-actions,
+  .fb-actions {
+    gap: 6px;
+  }
+  .quiz-actions .btn {
+    padding-inline: 8px;
+  }
+  .quiz-actions .btn-ghost {
+    font-size: var(--fs-small);
+  }
+  .quiz-actions .quiz-submit {
+    flex-basis: 100px;
+  }
+  .fb-actions .btn {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+  }
+  .fb-actions .btn .ui-icon {
+    display: none;
+  }
+}
+/* 아주 좁은 패널(세로 태블릿): 제출 버튼을 다음 줄에 넓게 놓는다 */
+@container (max-width: 300px) {
+  .quiz-actions .btn {
+    flex: 1 1 auto;
+  }
+  .quiz-actions .quiz-submit {
+    flex-basis: 100%;
+  }
+}
+/* 세로 휴대폰: 아래쪽 시트 */
 @media (max-width: 760px) and (orientation: portrait) {
   .quiz,
   .feedback {
+    --pad: 14px;
     border-radius: 20px 20px 0 0;
-    padding: 12px 14px 0;
-    gap: 10px;
+    padding-top: 10px;
   }
   .quiz.is-collapsed {
     padding: 10px 12px calc(10px + var(--safe-bottom));
   }
   .quiz-actions,
   .fb-actions {
-    margin: 0 -14px;
-    padding: 8px 14px calc(10px + var(--safe-bottom));
-  }
-  .fb-speech .portrait {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-  }
-  .quiz-option {
-    min-height: 46px;
-    padding: 6px 10px;
+    padding-block: 8px calc(10px + var(--safe-bottom));
   }
 }

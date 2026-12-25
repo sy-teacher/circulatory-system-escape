@@ -1,10 +1,13 @@
 /* ─────────────────────────────────────────────────────────────
    공통 디자인 토큰과 기본 컴포넌트 클래스
-   UI 컴포넌트는 이 토큰을 사용하고, 필요한 스타일은 각자 CSS 파일에 추가한다.
+   main.tsx에서 가장 먼저 불러온다. UI 컴포넌트는 이 토큰을 쓰고,
+   필요한 스타일은 각자 CSS 파일에서 덮어쓴다(.btn은 --btn-bg 변수로).
    외부 글꼴을 불러오지 않는다(오프라인·학교망 대비).
    ───────────────────────────────────────────────────────────── */
 
 :root {
+  color-scheme: dark;
+
   --font: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
   --fs-base: 17px;
   --fs-small: 14px;
@@ -21,7 +24,7 @@
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 
   /* 강조색 */
-  --accent: #ffcf3f; /* 노랑: 주요 버튼 */
+  --accent: #ffcf3f; /* 노랑: 지금 할 일(주요 버튼) */
   --accent-text: #2a1600;
   --accent-2: #4fd6c4; /* 청록: 보조 */
   --accent-3: #ff7a8a; /* 분홍: 심장 테마 */
@@ -45,10 +48,17 @@
   --paper-line: #e6dccb;
 
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* 큰 화면에서 창과 패널의 너비를 글자와 함께 키우는 배율 */
+  --ui: 1;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+* {
+  scrollbar-width: thin;
 }
 
 html,
@@ -61,8 +71,22 @@ body,
   font-family: var(--font);
   font-size: var(--fs-base);
   line-height: 1.55;
+  /* 낱말 가운데에서 줄이 끊기지 않게 한다 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  scrollbar-color: rgba(255, 255, 255, 0.34) transparent;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li {
+  text-wrap: pretty;
 }
 
 .app {
@@ -87,10 +111,20 @@ textarea {
   font: inherit;
   color: inherit;
 }
+button,
+summary,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+/* 제목·창은 화면 읽기 프로그램이 새 내용을 읽도록 포커스만 옮기는 곳이라 테두리를 그리지 않는다 */
+:is(h1, h2, h3, [role='dialog'], [role='alertdialog'])[tabindex='-1'] {
+  outline: none;
 }
 
 .visually-hidden {
@@ -105,56 +139,69 @@ textarea {
   border: 0;
 }
 
-/* ── 버튼 ───────────────────────────── */
+/* ── 버튼 ─────────────────────────────
+   바탕색은 --btn-bg / --btn-bg-hover로 바꾼다(마우스를 올렸을 때 색이 어긋나지 않게) */
 .btn {
+  --btn-bg: rgba(255, 255, 255, 0.08);
+  --btn-bg-hover: rgba(255, 255, 255, 0.16);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 10px 18px;
+  padding: 8px 18px;
   border-radius: 14px;
   border: 2px solid var(--panel-border);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--btn-bg);
   color: var(--panel-text);
   font-weight: 700;
+  line-height: 1.35;
   cursor: pointer;
-  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
-  touch-action: manipulation;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
   user-select: none;
-}
-.btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px) scale(0.98);
 }
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 .btn-primary {
-  background: var(--accent);
+  --btn-bg: var(--accent);
+  --btn-bg-hover: #ffdc6b;
   border-color: #ffe48a;
   color: var(--accent-text);
   box-shadow: 0 4px 0 #c99a12;
 }
-.btn-primary:hover:not(:disabled) {
-  background: #ffd95e;
-}
 .btn-secondary {
-  background: var(--accent-2);
+  --btn-bg: var(--accent-2);
+  --btn-bg-hover: #74e4d5;
   border-color: #9df0e4;
   color: #062a26;
   box-shadow: 0 4px 0 #2a9c8d;
 }
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+/* 아직 누를 수 없는 주요 버튼: 노란색을 빼서 '지금은 아니에요'가 바로 보이게 */
+.btn-primary:disabled {
+  --btn-bg: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--panel-muted);
+  box-shadow: none;
+  opacity: 0.85;
+}
 .btn-danger {
-  background: #ff6b6b;
+  --btn-bg: #ff6b6b;
+  --btn-bg-hover: #ff8a8a;
   border-color: #ffa3a3;
   color: #2a0000;
 }
 .btn-ghost {
-  background: transparent;
+  --btn-bg: transparent;
 }
 .btn-icon {
   min-width: 44px;
@@ -166,6 +213,17 @@ textarea {
   padding: 6px 12px;
   font-size: var(--fs-small);
 }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--btn-bg-hover);
+  }
+}
+/* 손가락으로 쓰는 기기에서는 작은 버튼도 누르기 쉬운 크기로 */
+@media (pointer: coarse) {
+  .btn-small {
+    min-height: 44px;
+  }
+}
 
 /* ── 패널 ───────────────────────────── */
 .panel {
@@ -175,6 +233,19 @@ textarea {
   box-shadow: var(--shadow);
   color: var(--panel-text);
   backdrop-filter: blur(6px);
+}
+
+/* 종이 바탕(보고서·30초 설명·안내문): 밝은 배경에 맞는 버튼·초점·스크롤 막대 색 */
+.on-paper {
+  color-scheme: light;
+  --focus: #0b67b2;
+  scrollbar-color: rgba(43, 35, 51, 0.4) transparent;
+}
+.on-paper .btn:not(.btn-primary, .btn-secondary, .btn-danger) {
+  --btn-bg: #f6efe3;
+  --btn-bg-hover: #ecdfc9;
+  border-color: #cdbfa8;
+  color: var(--paper-text);
 }
 
 .chip {
@@ -195,7 +266,8 @@ textarea {
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.1);
-  font-size: 0.85em;
+  font-family: inherit;
+  font-size: max(12px, 0.85em);
   text-align: center;
 }
 
@@ -234,12 +306,14 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  background: rgba(10, 4, 18, 0.66);
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + var(--safe-bottom));
+  background: rgba(10, 4, 18, 0.7);
+  overscroll-behavior: contain;
 }
 
 /* 3D 관찰 지점 버튼(drei Html) */
 .hotspot-btn {
+  position: relative;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -248,9 +322,17 @@ textarea {
   color: var(--accent-text);
   font-weight: 900;
   font-size: 20px;
+  line-height: 1;
   cursor: pointer;
   box-shadow: 0 0 0 4px rgba(255, 207, 63, 0.35), 0 6px 16px rgba(0, 0, 0, 0.4);
   animation: hotspot-pulse 1.6s ease-in-out infinite;
+}
+/* 보이는 크기는 그대로 두고 누를 수 있는 범위만 넓힌다 */
+.hotspot-btn::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
 }
 .hotspot-btn.is-done {
   background: #7cf0b4;
@@ -276,6 +358,34 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .hotspot-btn {
     animation: none;
+  }
+}
+
+/* 교실 노트북처럼 높이가 낮은 화면: 글자를 조금 줄여 한 화면에 더 담는다('큰 글자'를 켜면 그 크기를 따른다) */
+@media (min-width: 761px) and (max-height: 760px) {
+  .app:not(.is-large-text) {
+    --fs-base: 16px;
+    --fs-large: 18px;
+    --fs-title: 25px;
+    font-size: var(--fs-base);
+  }
+}
+
+/* 큰 모니터·전자칠판: 교실 뒤쪽에서도 읽히도록 글자와 패널을 함께 키운다 */
+@media (min-width: 1600px) and (min-height: 820px) {
+  .app {
+    --ui: 1.2;
+    --fs-base: 19px;
+    --fs-small: 16px;
+    --fs-large: 23px;
+    --fs-title: 32px;
+    font-size: var(--fs-base);
+  }
+  .app.is-large-text {
+    --fs-base: 22px;
+    --fs-small: 18px;
+    --fs-large: 26px;
+    --fs-title: 36px;
   }
 }
 

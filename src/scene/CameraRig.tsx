@@ -4,6 +4,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { DEFAULT_FOV, focusFov, fovForAspect, freeArea, overlayRects, shiftView, updateSight } from './focusView';
 import { runtime } from './runtime';
 
 /** 운전석 눈 위치(탐사선 기준: 앞 -Z, 위 +Y, 오른쪽 +X) */
@@ -12,8 +13,6 @@ export const DRIVER_EYE = new Vector3(-0.38, 0.95, 0.15);
 export const YAW_LIMIT = 2.6;
 export const PITCH_MIN = -0.7;
 export const PITCH_MAX = 0.85;
-const DEFAULT_FOV = 62;
-const FOCUS_FOV = 36;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const damp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
@@ -33,11 +32,24 @@ const _euler = new Euler(0, 0, 0, 'YXZ');
 export function CameraRig({ reduceMotion, focusAnchor }: CameraRigProps): null {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
+  const size = useThree((s) => s.size);
 
   const focusRef = useRef({ anchor: focusAnchor, reduceMotion });
   focusRef.current = { anchor: focusAnchor, reduceMotion };
   const lastFocus = useRef<string | null>(null);
   const focusPending = useRef(0); // 초점 지점을 찾는 남은 시간(초)
+  const shown = useRef({ x: 0, y: 0 }); // 카메라에 적용해 둔 화면 옮김
+
+  // 화면 크기가 바뀌면(기기를 돌렸을 때 등) 보던 단서를 새 화면에 다시 맞춘다
+  useEffect(() => {
+    if (focusRef.current.anchor) focusPending.current = 2;
+  }, [size.width, size.height]);
+  useEffect(
+    () => () => {
+      runtime.focusAnchor = null;
+    },
+    [],
+  );
 
   // 화면 드래그로 둘러보기(포인터 이벤트 + 포인터 캡처)
   useEffect(() => {
@@ -103,10 +115,13 @@ export function CameraRig({ reduceMotion, focusAnchor }: CameraRigProps): null {
     // 확대 관찰 시작/종료
     if (anchor !== lastFocus.current) {
       lastFocus.current = anchor;
+      runtime.focusAnchor = anchor;
       if (anchor) focusPending.current = 2;
       else {
         focusPending.current = 0;
         runtime.targetFov = DEFAULT_FOV;
+        runtime.targetShiftX = 0;
+        runtime.targetShiftY = 0;
       }
     }
 
@@ -115,24 +130,30 @@ export function CameraRig({ reduceMotion, focusAnchor }: CameraRigProps): null {
 
     if (anchor && focusPending.current > 0) {
       focusPending.current -= dt;
-      const p = runtime.anchors.get(anchor);
-      if (p) {
-        // 관찰 지점 방향을 탐사선 기준으로 바꿔 둘러보기 각도로 만든다
+      const target = runtime.anchors.get(anchor);
+      if (target) {
+        // 대상 방향을 탐사선 기준으로 바꿔 둘러보기 각도로 만들고, 패널 사이 빈 자리에 온전히 들어오게 맞춘다
         _inv.copy(runtime.vehicleQuaternion).invert();
-        _dir.copy(p).sub(_seat).applyQuaternion(_inv);
-        if (_dir.lengthSq() > 1e-6) {
-          _dir.normalize();
-          runtime.targetYaw = clamp(Math.atan2(-_dir.x, -_dir.z), -YAW_LIMIT, YAW_LIMIT);
-          runtime.targetPitch = clamp(Math.asin(clamp(_dir.y, -1, 1)), PITCH_MIN, PITCH_MAX);
-          runtime.targetFov = FOCUS_FOV;
+        _dir.copy(target.at).sub(_seat).applyQuaternion(_inv);
+        const distance = _dir.length();
+        if (distance > 1e-3) {
+          _dir.multiplyScalar(1 / distance);
+          const aspect = camera instanceof PerspectiveCamera ? camera.aspect : size.width / Math.max(1, size.height);
+          const area = freeArea(gl.domElement.getBoundingClientRect(), overlayRects(), target.w / target.h);
+          runtime.targetYaw = Math.atan2(-_dir.x, -_dir.z);
+          runtime.targetPitch = Math.asin(clamp(_dir.y, -1, 1));
+          runtime.targetFov = focusFov(target.w, target.h, distance, area, aspect);
+          runtime.targetShiftX = area.x;
+          runtime.targetShiftY = area.y;
         }
         focusPending.current = 0;
       }
     }
 
-    // 목표 각도 제한(키보드 입력도 여기서 제한된다)
-    runtime.targetYaw = clamp(runtime.targetYaw, -YAW_LIMIT, YAW_LIMIT);
-    runtime.targetPitch = clamp(runtime.targetPitch, PITCH_MIN, PITCH_MAX);
+    // 목표 각도 제한(키보드 입력도 여기서 제한된다). 단서를 확대해서 볼 때는 뒤쪽·머리 위까지 볼 수 있다.
+    const yawLimit = anchor ? Math.PI : YAW_LIMIT;
+    runtime.targetYaw = clamp(runtime.targetYaw, -yawLimit, yawLimit);
+    runtime.targetPitch = clamp(runtime.targetPitch, anchor ? -1 : PITCH_MIN, anchor ? 1.25 : PITCH_MAX);
 
     const kLook = rm ? 18 : 9;
     const kFov = rm ? 16 : 7;
@@ -140,31 +161,26 @@ export function CameraRig({ reduceMotion, focusAnchor }: CameraRigProps): null {
     runtime.pitch += (runtime.targetPitch - runtime.pitch) * damp(kLook, dt);
     runtime.fov += (runtime.targetFov - runtime.fov) * damp(kFov, dt);
     if (Math.abs(runtime.fov - runtime.targetFov) < 0.01) runtime.fov = runtime.targetFov;
+    runtime.shiftX += (runtime.targetShiftX - runtime.shiftX) * damp(kFov, dt);
+    runtime.shiftY += (runtime.targetShiftY - runtime.shiftY) * damp(kFov, dt);
 
     // 카메라 자세 = 탐사선 자세 ∘ 좌석 위치 ∘ 머리 회전
     camera.position.copy(_seat);
+    updateSight(anchor ? runtime.anchors.get(anchor) : undefined, _seat, dt);
     _head.setFromEuler(_euler.set(runtime.pitch, runtime.yaw, 0, 'YXZ'));
     camera.quaternion.copy(runtime.vehicleQuaternion).multiply(_head);
 
     if (camera instanceof PerspectiveCamera) {
       // 세로로 긴 화면(휴대폰 세로)에서는 좌우 시야가 좁아지므로 세로 화각을 넓혀 좌우 시야를 지킨다
       const f = fovForAspect(runtime.fov, camera.aspect);
-      if (Math.abs(camera.fov - f) > 0.01) {
+      const { x, y } = shown.current;
+      if (Math.abs(camera.fov - f) > 0.01 || Math.abs(x - runtime.shiftX) + Math.abs(y - runtime.shiftY) > 5e-4) {
         camera.fov = f;
-        camera.updateProjectionMatrix();
+        shown.current = { x: runtime.shiftX, y: runtime.shiftY };
+        shiftView(camera, runtime.shiftX, runtime.shiftY);
       }
     }
   }, -1);
 
   return null;
-}
-
-/** 기준 화면비(1.2)보다 좁은 화면에서 같은 좌우 시야가 나오도록 세로 화각을 넓힌다(최대 92°) */
-function fovForAspect(fov: number, aspect: number): number {
-  const REF = 1.2;
-  if (!(aspect > 0) || aspect >= REF) return fov;
-  const half = (fov * Math.PI) / 360;
-  const hHalf = Math.atan(Math.tan(half) * REF);
-  const v = (Math.atan(Math.tan(hHalf) / aspect) * 360) / Math.PI;
-  return Math.min(92, v);
 }

@@ -148,8 +148,9 @@ function SettingsDialog() {
             <Icon name="settings" />
             설정
           </h2>
-          <button ref={closeRef} type="button" className="btn btn-ghost btn-icon" aria-label="설정 닫기" onClick={close}>
-            <Icon name="close" />
+          <button ref={closeRef} type="button" className="btn settings-close" title="닫기 (Esc)" onClick={close}>
+            <Icon name="close" size={20} />
+            닫기
           </button>
         </header>
 
@@ -200,12 +201,7 @@ function SettingsDialog() {
           <ToggleRow label="큰 글자" desc="대화·문제·보고서의 글자를 크게 보여 줘요." checked={settings.largeText} onChange={(v) => setSettings({ largeText: v })} />
         </section>
 
-        <p className="settings-foot">설정은 이 기기의 브라우저에만 저장돼요.</p>
-        <div className="settings-actions">
-          <button type="button" className="btn btn-primary" onClick={close}>
-            확인
-          </button>
-        </div>
+        <p className="settings-foot">바꾸면 바로 적용되고, 이 기기의 브라우저에만 저장돼요.</p>
       </div>
     </div>
   );

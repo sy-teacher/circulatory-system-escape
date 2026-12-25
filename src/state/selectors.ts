@@ -3,6 +3,7 @@
 
 import { CIRCULATION_ACTIVITY, getQuestion } from '../data/questions';
 import { MAP_EDGES, MAP_NODES } from '../data/map';
+import { RETIRED_CHOICES } from '../data/retiredChoices';
 import { ROUTE, STEP_MAP } from '../data/route';
 import type { LocationId, MapEdge, NodeId, Question } from '../data/types';
 import type { GameState, LearningRecord, QuestionStatus, ResponseRecord } from './types';
@@ -30,12 +31,17 @@ export function isReasonOnlyMiss(state: Pick<LearningRecord, 'firstResponses'>, 
   return !!first && first.answerCorrect && !first.reasonCorrect;
 }
 
+/** 오답 보기 하나가 가리키는 보충 개념(지금은 없는 예전 보기도 그때의 개념 그대로) */
+function conceptsOfChoice(q: Question, choiceId: string): string[] {
+  return q.misconceptionConcepts[choiceId] ?? RETIRED_CHOICES[choiceId]?.conceptIds ?? [];
+}
+
 /** 오답 응답 1건이 진단하는 보충 개념 */
 export function conceptsForResponse(r: ResponseRecord, q: Question = getQuestion(r.questionId)): string[] {
   if (r.isCorrect) return [];
   const ids = new Set<string>();
-  if (!r.answerCorrect) for (const c of q.misconceptionConcepts[r.selectedAnswer] ?? []) ids.add(c);
-  if (!r.reasonCorrect) for (const c of q.misconceptionConcepts[r.selectedReason] ?? []) ids.add(c);
+  if (!r.answerCorrect) for (const c of conceptsOfChoice(q, r.selectedAnswer)) ids.add(c);
+  if (!r.reasonCorrect) for (const c of conceptsOfChoice(q, r.selectedReason)) ids.add(c);
   if (ids.size === 0) for (const c of q.conceptIds) ids.add(c);
   return [...ids];
 }
@@ -157,5 +163,5 @@ export function optionOrder(state: Pick<LearningRecord, 'sessionId' | 'runId' | 
 }
 
 export function choiceText(q: Question, id: string): string {
-  return q.options.find((o) => o.id === id)?.text ?? q.reasonOptions.find((o) => o.id === id)?.text ?? id;
+  return q.options.find((o) => o.id === id)?.text ?? q.reasonOptions.find((o) => o.id === id)?.text ?? RETIRED_CHOICES[id]?.text ?? id;
 }

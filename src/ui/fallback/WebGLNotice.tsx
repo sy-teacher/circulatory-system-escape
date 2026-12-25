@@ -15,7 +15,7 @@ export interface WebGLNoticeProps {
 export function WebGLNotice({ onStartSimplified, onResumeSimplified, className }: WebGLNoticeProps) {
   const id = useId();
   return (
-    <section className={['webgl-notice', className].filter(Boolean).join(' ')} role="region" aria-labelledby={`${id}-t`}>
+    <section className={['webgl-notice', 'on-paper', className].filter(Boolean).join(' ')} role="region" aria-labelledby={`${id}-t`}>
       <h2 id={`${id}-t`} className="webgl-notice-title">
         <span aria-hidden="true">⚠️</span> 이 기기에서는 3D 탐험을 실행할 수 없어요
       </h2>

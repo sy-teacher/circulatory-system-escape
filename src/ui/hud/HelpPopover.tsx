@@ -65,14 +65,17 @@ export function HelpPopover({ className }: { className?: string }) {
       <button
         ref={button}
         type="button"
-        className="btn hud-btn"
-        aria-label="조작 방법"
-        title="조작 방법"
+        className="hud-btn"
+        aria-label="조작법 보기"
+        title="조작법 보기"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name="help" />
+        <span className="hud-btn-label" aria-hidden="true">
+          조작법
+        </span>
       </button>
       {open && (
         <div id={id} className="help-pop panel" role="region" aria-label="조작 방법">

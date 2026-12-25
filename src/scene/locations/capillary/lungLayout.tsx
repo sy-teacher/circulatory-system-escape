@@ -304,7 +304,8 @@ export const AIR_LABELS: Vector3[] = [
 
 export const R2_VIEWER = (() => {
   const magnifier = local(sR2, 4.4, -2.3, 1.6);
-  const capsule = local(sR2, 6.2, -3.4, 0.5);
+  // 돋보기에 가리지 않도록 그 왼쪽에 나란히 둔다
+  const capsule = local(sR2, 3.6, -4.4, 1.3);
   return {
     magnifier,
     magnifierQuat: facing(magnifier, EYE_R2),
@@ -325,10 +326,6 @@ const tuple = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 export const LUNG_ANCHORS: Record<string, [number, number, number]> = {
   // 가장 가까운 주머니 표면(왼쪽 위)
   'lc-alveoli': tuple(onA(PHI_S7 + 34, 18, RA * (1 + BREATH_AMP) + 0.12)),
-  // 숨 쉬듯 부풀었다 줄어드는 주머니 C(앞 오른쪽 아래) — 앞쪽을 향한 표면
-  'lc-breath': tuple(
-    SAC_C.c.clone().addScaledVector(local(sS7, 2.5, 0, 0.35).sub(SAC_C.c).normalize(), SAC_C.r * (1 + BREATH_AMP) + 0.3),
-  ),
   // 기체 입자와 화살표
   'lc-gas': tuple(onA(PHI_S7 + 30, 2, RAX_A - 0.95)),
   // 두 얇은 벽이 맞닿은 곳

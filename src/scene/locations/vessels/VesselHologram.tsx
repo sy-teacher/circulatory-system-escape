@@ -62,7 +62,7 @@ export function VesselHologram({ position, quaternion, visible, lowSpec, reduceM
   const rbcColor = useMemo(() => new Color(PALETTE.rbcRich), []);
   const home = useMemo(() => new Vector3(...position), [position]);
 
-  useFrame((_, dtRaw) => {
+  useFrame(({ size }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05);
     const g = root.current;
     if (!g) return;
@@ -72,7 +72,9 @@ export function VesselHologram({ position, quaternion, visible, lowSpec, reduceM
     show.current += (target - show.current) * Math.min(1, dt * 4);
     const s = show.current;
     g.visible = s > 0.01;
-    g.scale.setScalar(Math.max(0.001, s));
+    // 세로로 긴 화면에서는 A·B·C가 양옆으로 잘리지 않게 화면 너비에 맞춰 줄인다
+    const fit = Math.min(1, size.width / Math.max(1, size.height) / 0.72);
+    g.scale.setScalar(Math.max(0.001, s * fit));
     g.position.copy(home);
     if (!reduceMotion) g.position.y += Math.sin(runtime.time * 1.2) * 0.05;
     const sc = scan.current;

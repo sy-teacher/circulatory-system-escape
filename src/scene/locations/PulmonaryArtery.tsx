@@ -8,7 +8,7 @@ import type { LocationDef, LocationProps } from '../types';
 import { PALETTE } from '../palette';
 import { BloodCells } from '../shared/BloodCells';
 import { poseOnPath } from '../shared/pathFrames';
-import { clamp01, laneFor } from './vessels/common';
+import { clamp01, laneFor, onWall } from './vessels/common';
 import { SemilunarValve } from './vessels/SemilunarValve';
 import { Spots, type SpotDef } from './vessels/Spots';
 import { VesselHologram } from './vessels/VesselHologram';
@@ -27,7 +27,6 @@ import {
   PA_HOLO_SPOT,
   PA_ROOT_LENGTH,
   PA_STOP_R5,
-  PA_VALVE_ANCHOR,
   PA_WALL_ANCHOR,
   PA_WALL_WINDOW,
   paRadius,
@@ -39,10 +38,9 @@ const WAVES = 2;
 const CELL_RANGE: [number, number] = [0, 1];
 
 const SPOTS: SpotDef[] = [
-  { anchor: 'pa-valveback', position: PA_VALVE_ANCHOR },
-  { anchor: 'pa-fork', position: PA_FORK_ANCHOR },
-  { anchor: 'pa-wall', position: PA_WALL_ANCHOR, size: 0.6 },
-  { anchor: 'pa-holo', position: PA_HOLO_SPOT, size: 0.5 },
+  { anchor: 'pa-fork', position: PA_FORK_ANCHOR, focus: { w: 3, h: 2.4 } },
+  { anchor: 'pa-wall', position: PA_WALL_ANCHOR, size: 0.6, focus: { at: onWall(PA, PA_WALL_WINDOW, 0.2), w: 1.6, h: 1.4 } },
+  { anchor: 'pa-holo', position: PA_HOLO_SPOT, size: 0.5, focus: { at: PA_HOLO, w: 2.4, h: 1.45 } },
 ];
 
 function PulmonaryArteryScene(props: LocationProps) {

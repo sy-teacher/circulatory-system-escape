@@ -6,6 +6,7 @@
 
 import { CatmullRomCurve3, Color, Vector3 } from 'three';
 import { CHAMBERS } from '../../../data/heart';
+import type { FocusSpec } from '../../focusView';
 import { PALETTE } from '../../palette';
 import {
   angDiff,
@@ -124,6 +125,8 @@ export interface ChamberScene {
   anchors: Record<string, Vector3>;
   /** 벽과 함께 수축하는 관찰 지점 */
   movingAnchors: string[];
+  /** 확대해서 볼 때 화면에 담을 대상(비교 장치 전체, 판막 전체 등) */
+  focus: Record<string, FocusSpec>;
   /** 탐사 표식(좌심실만) */
   flag: { base: Vector3; dir: Vector3; viewer: Vector3 } | null;
   /** 출구 너머 두 갈래로 나뉘는 혈관(우심실) */
@@ -534,9 +537,9 @@ function buildRaScene(lowSpec: boolean): ChamberScene {
       'ra-inlet': hole.center.clone().addScaledVector(hole.axis, -1.5).addScaledVector(back, 0.6),
       'ra-thickness': device.clone().add(new Vector3(0, 1.55, 0)),
       'ra-fill': at(m, sAur, 1.0, 6.4),
-      'ra-valve': at(m, sOut - 0.9, 0.2, 2.8),
     },
     movingAnchors: ['ra-fill'],
+    focus: {},
     flag: null,
     split: null,
     thickRing: null,
@@ -613,6 +616,7 @@ function buildRvScene(lowSpec: boolean): ChamberScene {
       'rv-exit': at(m, sOut - 0.9, 0.2, 2.8),
     },
     movingAnchors: ['rv-contract'],
+    focus: {},
     flag: null,
     split,
     thickRing: null,
@@ -684,6 +688,7 @@ function buildLaScene(lowSpec: boolean): ChamberScene {
       'la-valve': at(m, sOut - 0.9, 0.2, 2.8),
     },
     movingAnchors: [],
+    focus: {},
     flag: null,
     split: null,
     thickRing: { center: rc, axis: rt, inner: 1.6, outer: 6.2 },
@@ -757,6 +762,7 @@ function buildLvScene(lowSpec: boolean): ChamberScene {
       'lv-inlet': at(m, sIn + 1.6, 0.4, 4.0),
     },
     movingAnchors: [],
+    focus: {},
     flag: { base: flagBase, dir: flagDir, viewer },
     split: null,
     thickRing: null,
@@ -801,6 +807,25 @@ function addCaps(sc: ChamberScene): ChamberScene {
   return sc;
 }
 
+/** 관찰 고리는 대상 옆에 있으므로, 확대해서 볼 때는 대상 자체를 화면에 담는다 */
+function addFocus(sc: ChamberScene): ChamberScene {
+  const chart: FocusSpec = { at: [sc.device.x, sc.device.y, sc.device.z], w: 1.65, h: 1.3 };
+  // 판막은 앞쪽만 비워서, 지나가는 혈액은 그대로 보이게 한다
+  const valve = ({ center: c }: ValveSpec): FocusSpec => ({ at: [c.x, c.y, c.z], w: 2.5, h: 2.5, clear: 0.7 });
+  const inlets: FocusSpec = { w: 3, h: 2.6 };
+  const outlet = valve(sc.outletValve);
+  sc.focus =
+    sc.id === 'ra'
+      ? { 'ra-thickness': chart, 'ra-inlet': inlets }
+      : sc.id === 'la'
+        ? { 'la-thickness': chart, 'la-valve': outlet, 'la-inlet': inlets }
+        : sc.id === 'rv'
+          ? { 'rv-thickness': chart, 'rv-exit': outlet }
+          : { 'lv-thickness': chart, 'lv-exit': outlet };
+  if (sc.inletValve) sc.focus[sc.id === 'rv' ? 'rv-valveback' : 'lv-inlet'] = valve(sc.inletValve);
+  return sc;
+}
+
 const SCENES = new Map<string, ChamberScene>();
 
 /** 방 장면 구성(저사양 여부에 따라 개수·해상도가 다르다). 같은 설정은 한 번만 만든다. */
@@ -808,8 +833,10 @@ export function chamberScene(id: ChamberId, lowSpec: boolean): ChamberScene {
   const key = `${id}-${lowSpec ? 'l' : 'n'}`;
   let sc = SCENES.get(key);
   if (!sc) {
-    sc = addCaps(
-      id === 'ra' ? buildRaScene(lowSpec) : id === 'rv' ? buildRvScene(lowSpec) : id === 'la' ? buildLaScene(lowSpec) : buildLvScene(lowSpec),
+    sc = addFocus(
+      addCaps(
+        id === 'ra' ? buildRaScene(lowSpec) : id === 'rv' ? buildRvScene(lowSpec) : id === 'la' ? buildLaScene(lowSpec) : buildLvScene(lowSpec),
+      ),
     );
     SCENES.set(key, sc);
   }

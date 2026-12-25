@@ -1,8 +1,6 @@
 // 대정맥 공간의 배치. 가는 정맥(작은 틈 관찰)에서 시작 → 옆에서 다른 혈관들이 계속 합쳐지며
 // 굵어지고 → 끝은 심장의 한 방 입구로 열린다. 이 혈관 안에는 판막이 없다.
 
-import { Vector3 } from 'three';
-import { pointAround } from '../../shared/pathFrames';
 import { makeVessel, pathOffset, radiusKnots, wallBasis, type V3, type WallHole } from './common';
 
 export const VC_STOP_R4 = 0.2;
@@ -67,26 +65,6 @@ export const VC_MERGE_ANCHOR: V3 = (() => {
   const w = wallBasis(VENA_CAVA, h.t, h.angle, 1.6);
   return [w.pos.x, w.pos.y, w.pos.z] as V3;
 })();
-
-/** 흐름 표시 선(학습용)이 지나가는 구간 */
-export const VC_FLOW_RANGE: [number, number] = [0.6, 0.86];
-export const VC_FLOW_LINES: { angle: number; rf: number }[] = [
-  { angle: 1.05, rf: 0.5 },
-  { angle: 1.75, rf: 0.58 },
-  { angle: 2.45, rf: 0.55 },
-  { angle: -2.75, rf: 0.6 },
-  { angle: 0.4, rf: 0.6 },
-];
-
-function onFlowLine(t: number, lift: number): V3 {
-  const ln = VC_FLOW_LINES[0];
-  const p = pointAround(VENA_CAVA.frames, t, ln.angle, ln.rf * vcRadius(t), new Vector3());
-  return [p.x, p.y + lift, p.z];
-}
-
-/** 'vc-flow': 첫 번째 흐름 표시 선 위(정차 지점 오른쪽 앞) */
-export const VC_FLOW_ANCHOR: V3 = onFlowLine(VC_STOP_S3 + 3.6 / VENA_CAVA.length, 0);
-export const VC_FLOW_LABEL: V3 = onFlowLine(VC_STOP_S3 + 1.6 / VENA_CAVA.length, 0.75);
 
 /** 'vc-ahead': 앞쪽 끝(심장의 방 입구)을 바라보는 방향, 정차 지점 7 앞 */
 export const VC_AHEAD_ANCHOR: V3 = pathOffset(VENA_CAVA, VC_STOP_S3, 6.6, 1.1, 0);
