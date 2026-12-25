@@ -17,8 +17,8 @@ import {
   AORTA_ALL_HOLES,
   AORTA_ARCH_BRANCHES,
   AORTA_BIG_RBC,
-  AORTA_BRANCH_ANCHOR,
   AORTA_LOWER_BRANCHES,
+  AORTA_RBC_SPOT,
   AORTA_STOP_BRANCH,
   aortaRadius,
 } from './vessels/aortaLayout';
@@ -30,8 +30,7 @@ const RIM = '#ff9eaa';
 const CELL_RANGE: [number, number] = [0, 1];
 
 const SPOTS: SpotDef[] = [
-  { anchor: 'ao-rbc', position: AORTA_BIG_RBC, size: 0.55 },
-  { anchor: 'ao-branch', position: AORTA_BRANCH_ANCHOR },
+  { anchor: 'ao-rbc', position: AORTA_RBC_SPOT, size: 0.42, focus: { at: AORTA_BIG_RBC, w: 1.65, h: 1.65 } },
 ];
 
 const BRANCHES = [...AORTA_ARCH_BRANCHES, AORTA_STOP_BRANCH, ...AORTA_LOWER_BRANCHES];

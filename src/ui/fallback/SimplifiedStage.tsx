@@ -8,7 +8,7 @@ import { MAP_NODES } from '../../data/map';
 import type { LocationId, NodeId } from '../../data/types';
 import { PALETTE } from '../../scene/palette';
 import { runtime } from '../../scene/runtime';
-import { locationLabel, sceneLocation, stepAt } from '../../state/selectors';
+import { locationLabel, sceneLocation } from '../../state/selectors';
 import { useApp } from '../../state/store';
 import type { GameState, TravelState } from '../../state/types';
 import './Fallback.css';
@@ -103,9 +103,6 @@ export function SimplifiedStage() {
   const traveling = game.phase === 'travel';
   const loc = sceneLocation(game);
   const visual = visualOf(loc, traveling);
-  const step = stepAt(game);
-  const showClues = !traveling && (game.phase === 'observe' || game.phase === 'question' || game.phase === 'feedback' || game.phase === 'arrival');
-  const seen = game.observedClues[step.id] ?? [];
   const label = traveling
     ? '이동 중…'
     : game.phase === 'intro' && loc !== 'park'
@@ -126,20 +123,7 @@ export function SimplifiedStage() {
           <Illustration visual={visual} loc={loc} />
         </div>
         <p className="simple-desc">{DESCRIPTION[visual]}</p>
-        {showClues && step.clues.length > 0 && (
-          <div className="simple-clues">
-            <p className="simple-clues-title">이곳에서 살펴볼 수 있는 것</p>
-            <ul>
-              {step.clues.map((c) => (
-                <li key={c.id} className={seen.includes(c.id) ? 'is-seen' : undefined}>
-                  <span aria-hidden="true">{seen.includes(c.id) ? '✓' : '🔍'}</span> {c.title}
-                  {seen.includes(c.id) && <span className="visually-hidden"> (확인함)</span>}
-                </li>
-              ))}
-            </ul>
-            <p className="simple-clues-help">단서 목록의 관찰 지점 버튼을 눌러 자세히 살펴보세요.</p>
-          </div>
-        )}
+        {game.phase === 'observe' && <p className="simple-help">관찰 단서 목록에서 하나씩 눌러 자세히 살펴보세요.</p>}
         <p className="simple-note">그림의 크기·모양·입자는 학습을 위해 단순하게 바꾼 것이에요. 혈액은 산소가 적어도 붉은색이에요.</p>
       </div>
     </div>

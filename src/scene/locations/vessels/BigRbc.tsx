@@ -16,6 +16,13 @@ export interface BigRbcProps {
   reduceMotion: boolean;
 }
 
+/** 탐사선이 지나갈 때 비켜 주는 거리(옆으로, 위로) */
+const STEP_ASIDE = 1.9;
+const STEP_UP = 0.6;
+
+const _right = new Vector3();
+const _toCell = new Vector3();
+
 export function BigRbc({ position, lowSpec, reduceMotion }: BigRbcProps) {
   const root = useRef<Group>(null);
   const cell = useRef<Mesh>(null);
@@ -28,6 +35,7 @@ export function BigRbc({ position, lowSpec, reduceMotion }: BigRbcProps) {
   useEffect(() => () => label.dispose(), [label]);
   const color = useMemo(() => new Color(PALETTE.rbcRich), []);
   const home = useMemo(() => new Vector3(...position), [position]);
+  const side = useRef(-1); // 비켜 줄 쪽(-1 왼쪽, 1 오른쪽)
 
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05);
@@ -40,11 +48,14 @@ export function BigRbc({ position, lowSpec, reduceMotion }: BigRbcProps) {
     }
     const g = root.current;
     if (g) {
-      g.position.copy(home);
-      g.position.y += Math.sin(runtime.time * 0.9) * 0.12 * k;
-      // 탐사선이 아주 가까이 오면 비켜 주듯 작아진다(겹침 방지)
-      const d = runtime.vehiclePosition.distanceTo(home);
-      g.scale.setScalar(0.05 + 0.95 * smoothstep(1.6, 2.6, d));
+      // 탐사선이 출발해 다가오면 앞을 막지 않게 가까운 쪽 옆으로 비켜 준다(정차 중에는 멀어서 제자리에 있다)
+      const near = 1 - smoothstep(2.1, 3.9, runtime.vehiclePosition.distanceTo(home));
+      _right.set(1, 0, 0).applyQuaternion(runtime.vehicleQuaternion);
+      if (near === 0) side.current = _toCell.copy(home).sub(runtime.vehiclePosition).dot(_right) > 0 ? 1 : -1;
+      g.position.copy(home).addScaledVector(_right, side.current * STEP_ASIDE * near);
+      g.position.y += STEP_UP * near + Math.sin(runtime.time * 0.9) * 0.12 * k;
+      // 그래도 아주 가까우면 작아진다(겹침 방지)
+      g.scale.setScalar(0.05 + 0.95 * smoothstep(1.6, 2.6, runtime.vehiclePosition.distanceTo(g.position)));
     }
   });
 

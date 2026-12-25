@@ -1,24 +1,28 @@
 /* 지도 창 */
 
-.map-backdrop {
-  z-index: 60;
-}
-
 .map-dialog {
+  /* 지도 전체가 스크롤 없이 보이도록 창 높이에서 지도 폭을 거꾸로 계산한다(지도 비율 600:540).
+     186px = 바깥 여백 32 + 창 안쪽 여백 28 + 제목 줄 54 + 종이 여백·위치 표시 줄 72 */
+  --map-w: calc((100vh - 186px) * 600 / 540 + 22px);
   display: flex;
   flex-direction: column;
-  width: min(1120px, 100%);
-  max-height: calc(100% - 4px);
-  padding: 14px 16px 12px;
+  width: min(1120px * var(--ui), 100%);
+  max-height: 100%;
+  padding: 12px 16px 16px;
   outline: none;
+}
+@supports (height: 100dvh) {
+  .map-dialog {
+    --map-w: calc((100dvh - 186px) * 600 / 540 + 22px);
+  }
 }
 
 .map-head {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding-bottom: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
 }
 .map-title {
   display: inline-flex;
@@ -27,38 +31,25 @@
   margin: 0;
   font-size: var(--fs-large);
 }
-.map-progress {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-}
 .map-close {
-  margin-left: auto;
+  padding-inline: 14px;
 }
 
 .map-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, min(60%, var(--map-w))) minmax(280px, 1fr);
+  gap: 16px;
+  min-height: 0;
+}
+.map-col-map {
+  min-width: 0;
+}
+.map-col-list {
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 2px;
-}
-.map-col-map,
-.map-col-list {
-  min-width: 0;
-}
-
-/* 좁은 화면: 지도는 가로로 밀어 볼 수 있게(글자가 너무 작아지지 않도록) */
-.map-scroll {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  border-radius: 16px;
-}
-.map-scroll > .cmap {
-  min-width: 480px;
+  padding-right: 4px;
 }
 
 .map-tip {
@@ -69,9 +60,12 @@
 }
 
 .map-section + .map-section {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 .map-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 6px;
   font-size: var(--fs-base);
 }
@@ -89,13 +83,15 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.map-step.is-here {
+  background: rgba(255, 207, 63, 0.14);
 }
 .map-step-name {
-  flex: 1 1 160px;
+  flex: 1 1 auto;
   min-width: 0;
   font-weight: 700;
   color: var(--panel-muted);
@@ -104,25 +100,41 @@
   color: var(--panel-text);
 }
 .map-here {
-  background: rgba(255, 207, 63, 0.2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--accent);
+  font-size: var(--fs-small);
+  font-weight: 800;
 }
-
-.map-foot {
+/* 아직 모르는 곳은 한 줄로 모아 보여 준다 */
+.map-rest {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-}
-.map-keys {
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 6px 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
   color: var(--panel-muted);
-  font-size: var(--fs-small);
+}
+.map-rest > span {
+  font-weight: 900;
 }
 
-@media (max-width: 860px) {
+/* 세로 화면: 지도 아래에 목록을 놓고 창 전체를 스크롤한다 */
+@media (max-width: 860px) and (orientation: portrait) {
   .map-body {
-    grid-template-columns: 1fr;
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .map-col-map {
+    margin-bottom: 16px;
+  }
+  .map-col-list {
+    overflow: visible;
+    padding-right: 0;
   }
 }
 
@@ -131,12 +143,19 @@
     padding: 6px;
   }
   .map-dialog {
-    padding: 10px 10px 8px;
+    padding: 8px 10px 10px;
   }
-  .map-keys {
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .map-backdrop {
+    padding: 6px;
+  }
+  .map-dialog {
+    --map-w: calc((100vh - 150px) * 600 / 540 + 22px);
+    padding: 8px 12px 10px;
+  }
+  /* 오른쪽 목록에도 나오는 내용이라 지도에 자리를 내준다 */
+  .map-col-map .cmap-unknown {
     display: none;
-  }
-  .map-foot {
-    justify-content: flex-end;
   }
 }

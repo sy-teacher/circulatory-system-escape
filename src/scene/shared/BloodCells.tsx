@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { Color, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3, type Curve } from 'three';
+import { sightScale } from '../focusView';
 import { runtime } from '../runtime';
 import { PALETTE } from '../palette';
 import { createRbcGeometry } from './cellGeometry';
@@ -138,7 +139,7 @@ export function BloodCells({
       } else {
         tmp.q.setFromAxisAngle(c.axis, c.rot);
         tmp.o.quaternion.copy(tmp.q);
-        tmp.o.scale.setScalar(scale);
+        tmp.o.scale.setScalar(scale * sightScale(tmp.p));
       }
       tmp.o.updateMatrix();
       m.setMatrixAt(i, tmp.o.matrix);

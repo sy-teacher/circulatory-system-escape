@@ -63,6 +63,7 @@ export function HeartChamber({ id, ...props }: LocationProps & { id: ChamberId }
       observed={observedAnchors.includes(a)}
       label={anchorLabels[a]}
       onSelect={onAnchorClick}
+      focus={sc.focus[a]}
     />
   );
   const staticAnchors = Object.entries(sc.anchors).filter(([a]) => !sc.movingAnchors.includes(a));

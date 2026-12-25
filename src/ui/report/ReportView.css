@@ -34,9 +34,9 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
-  margin: 0 -12px 12px;
-  padding: 10px 12px;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
   background: var(--panel-bg-solid);
   color: var(--panel-text);
   border-bottom: 1px solid var(--panel-border);
@@ -46,13 +46,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-right: auto;
   font-weight: 800;
 }
 .report-toolbar-btns {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-left: auto;
+  gap: 8px;
 }
 .report-copy-msg {
   flex-basis: 100%;
@@ -140,7 +139,8 @@
   padding: 14px 0 4px;
   border-bottom: 1px dashed var(--paper-line);
 }
-.report-section:last-of-type {
+.report-section:last-of-type,
+.report-section:has(+ .report-focus) {
   border-bottom: 0;
 }
 .report-section h2 {
@@ -180,22 +180,59 @@
   color: var(--paper-muted);
   font-size: var(--fs-small);
 }
-.report-status-counts {
+
+/* 구역별 학습 상태(상태마다 한 줄) */
+.report-zones {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin: 10px 0 0;
-  padding: 0;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--paper-line);
   list-style: none;
+  break-inside: avoid;
 }
-.report-status-counts li {
-  display: inline-flex;
+.report-zones li {
+  display: grid;
+  grid-template-columns: 17em minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+  font-size: var(--fs-small);
+}
+.report-zones-names span {
+  white-space: nowrap;
+}
+
+/* 가장 중요한 부분: 틀렸던 문제와 보충할 개념 */
+.report-focus {
+  margin: 14px -10px 6px;
+  padding: 0 14px 12px;
+  border-radius: 18px;
+  background: #fff3c4;
+  border: 2px solid #f2c94c;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.report-focus .report-section {
+  border-bottom: 0;
+}
+.report-focus h2 {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: calc(var(--fs-large) + 3px);
 }
-.report-legend {
-  margin-bottom: 8px;
+.report-count {
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #2b2333;
+  color: #fff;
+  font-size: var(--fs-small);
 }
+
 .report-map-section .cmap {
   max-width: 720px;
   margin: 0 auto;
@@ -219,49 +256,6 @@
   border-radius: 12px;
   background: #fff;
   border: 1px dashed var(--paper-line);
-}
-
-/* 표 */
-.report-table-wrap {
-  overflow-x: auto;
-}
-.report-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: #fff;
-  border-radius: 12px;
-  overflow: hidden;
-  font-size: var(--fs-small);
-}
-.report-table th,
-.report-table td {
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--paper-line);
-  text-align: left;
-  vertical-align: middle;
-}
-.report-table th {
-  background: #f6efe3;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.report-table td:first-child {
-  white-space: nowrap;
-  font-weight: 700;
-}
-.report-table tr {
-  break-inside: avoid;
-}
-.report-flag {
-  display: inline-block;
-  margin: 2px 0 0 6px;
-  padding: 1px 8px;
-  border-radius: 8px;
-  border: 1.5px dashed #d26a12;
-  background: #fff2e6;
-  color: #7a3a00;
-  font-size: var(--fs-small);
-  font-weight: 700;
 }
 
 /* 카드 */
@@ -301,6 +295,9 @@
   margin: 0;
   font-size: var(--fs-base);
 }
+.report-prompt {
+  white-space: pre-line;
+}
 .report-prompt strong,
 .report-rethink strong,
 .report-recheck strong,
@@ -332,11 +329,16 @@
 .report-dl dd {
   margin: 0;
 }
+/* 위치와 근거를 한 줄씩 나눠 비교하기 쉽게 */
+.report-answer {
+  display: block;
+}
 .report-answer.is-no {
   text-decoration: underline wavy #d26a12 1px;
   text-underline-offset: 4px;
 }
 .report-answer-mark {
+  white-space: nowrap;
   font-size: var(--fs-small);
   font-weight: 800;
   color: var(--paper-muted);
@@ -382,11 +384,24 @@
   .report-root {
     padding: 0 6px 16px;
   }
+  /* 첫 줄: 제목과 닫기 / 둘째 줄: 도구 세 개 */
   .report-toolbar {
     margin: 0 -6px 8px;
+    padding: 8px 12px;
   }
   .report-toolbar-btns {
-    margin-left: 0;
+    order: 1;
+    flex-basis: 100%;
+    gap: 6px;
+  }
+  .report-toolbar-btns .btn {
+    flex: 1 1 auto;
+    gap: 4px;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+  .report-copy-msg {
+    order: 2;
   }
   .report-sheet {
     padding: 14px 12px 12px;
@@ -398,6 +413,13 @@
   }
   .report-dl dd {
     margin-bottom: 6px;
+  }
+  .report-zones li {
+    grid-template-columns: 1fr;
+  }
+  .report-focus {
+    margin: 12px -6px 6px;
+    padding: 0 8px 8px;
   }
 }
 
@@ -453,7 +475,7 @@
   }
   .report-card,
   .report-stat,
-  .report-table tr,
+  .report-zones,
   .report-map-section .cmap,
   .explain-card {
     break-inside: avoid;
@@ -463,12 +485,18 @@
     max-width: 170mm;
     margin: 0 auto;
   }
-  .report-table-wrap {
-    overflow: visible;
+  /* 쪽이 나뉘면 테두리가 끊겨 보이므로 종이에는 상자를 그리지 않는다 */
+  .report-focus {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
   }
   .report-root .status-badge,
   .report-root .cmap,
-  .report-root .report-flag,
+  .report-root .report-count,
+  .report-root .report-prompt strong,
+  .report-root .explain-question strong,
   .report-root .report-note.is-strong {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

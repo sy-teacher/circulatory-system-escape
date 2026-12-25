@@ -115,6 +115,11 @@ const TAG_FONT = 9.5;
 const TAG_LINE = 11.5;
 const PILL_FONT = 9.5;
 
+// 지도가 좁게 그려지면(휴대폰) 글자가 읽을 수 없게 작아진다. 그래서 글자를 두 벌 그려 두고
+// CSS(@container)가 폭에 따라 하나만 보여 준다: .cmap-full = 문장까지, .cmap-mini = 큰 이름 + 기호만.
+const MINI_NAME = 20;
+const MINI_FONT = 14;
+
 // ── 글자 폭 어림(SVG에서는 미리 잴 수 없어 대략 계산) ─────────────
 
 export function estimateTextWidth(s: string, size: number): number {
@@ -151,6 +156,8 @@ function wrapWords(text: string, maxW: number, size: number): string[] {
 interface TagSpec {
   key: string;
   lines: string[];
+  /** 좁은 지도에서 보여 줄 짧은 표시(빈 글자면 그리지 않음) */
+  mini: string;
   cls: string;
 }
 
@@ -169,6 +176,33 @@ function Pill({ x, y, text, anchor = 'middle', cls, font = PILL_FONT }: { x: num
       <text x={left + w / 2} y={y + font * 0.36} textAnchor="middle" fontSize={font}>
         {text}
       </text>
+    </g>
+  );
+}
+
+/** 좁은 지도용: 큰 이름 + 짧은 표시 */
+function MiniNodeText({ name, tags, box }: { name: string; tags: TagSpec[]; box: Box }) {
+  const shown = tags.filter((t) => t.mini);
+  const h = MINI_FONT + 5;
+  const top = box.y + (box.h - (MINI_NAME + shown.length * (h + 3))) / 2;
+  const cx = box.x + box.w / 2;
+  return (
+    <g className="cmap-mini">
+      <text x={cx} y={top + MINI_NAME * 0.8} textAnchor="middle" className="cmap-name">
+        {name}
+      </text>
+      {shown.map((t, i) => {
+        const w = estimateTextWidth(t.mini, MINI_FONT) + 12;
+        const y = top + MINI_NAME + 3 + i * (h + 3);
+        return (
+          <g key={t.key} className={t.cls}>
+            <rect x={cx - w / 2} y={y} width={w} height={h} rx={6} />
+            <text x={cx} y={y + h / 2 + MINI_FONT * 0.36} textAnchor="middle" fontSize={MINI_FONT}>
+              {t.mini}
+            </text>
+          </g>
+        );
+      })}
     </g>
   );
 }
@@ -232,6 +266,7 @@ export function CirculationMap({
       return {
         key: stepId,
         lines: wrapWords(`${prefix}${m.icon} ${m.label}`, 78, TAG_FONT),
+        mini: `${prefix}${m.icon}`,
         cls: `cmap-tag status-${status}`,
       };
     });
@@ -239,10 +274,12 @@ export function CirculationMap({
 
   const selectionTags = (id: NodeId): TagSpec[] => {
     if (!selection) return [];
+    const inP = selection.pulmonary.includes(id);
+    const inS = selection.systemic.includes(id);
     const out: TagSpec[] = [];
-    if (selection.pulmonary.includes(id)) out.push({ key: 'p', lines: ['✔ 허파순환'], cls: 'cmap-tag cmap-sel-tag is-pulmonary' });
-    if (selection.systemic.includes(id)) out.push({ key: 's', lines: ['✔ 온몸순환'], cls: 'cmap-tag cmap-sel-tag is-systemic' });
-    if (out.length === 0) out.push({ key: 'n', lines: ['눌러서 고르기'], cls: 'cmap-tag cmap-sel-tag is-none' });
+    if (inP) out.push({ key: 'p', lines: ['✔ 허파순환'], mini: inS ? '허파·온몸' : '✔ 허파', cls: 'cmap-tag cmap-sel-tag is-pulmonary' });
+    if (inS) out.push({ key: 's', lines: ['✔ 온몸순환'], mini: inP ? '' : '✔ 온몸', cls: 'cmap-tag cmap-sel-tag is-systemic' });
+    if (out.length === 0) out.push({ key: 'n', lines: ['눌러서 고르기'], mini: '', cls: 'cmap-tag cmap-sel-tag is-none' });
     return out;
   };
 
@@ -332,7 +369,7 @@ export function CirculationMap({
         {/* 영역(옅은 배경) */}
         <g className="cmap-regions" aria-hidden="true">
           <rect x={196} y={4} width={208} height={112} rx={36} className="cmap-region is-lung" />
-          <text x={208} y={23} className="cmap-region-label">
+          <text x={212} y={23} className="cmap-region-label">
             허파
           </text>
           <rect x={198} y={196} width={204} height={192} rx={30} className="cmap-region is-heart" />
@@ -340,9 +377,12 @@ export function CirculationMap({
           <text x={44} y={528} className="cmap-region-label">
             온몸
           </text>
-          <Pill x={252} y={189} text="몸의 오른쪽" cls="cmap-side" font={9} />
-          <Pill x={300} y={189} text="심장" cls="cmap-side is-heart" font={10.5} />
-          <Pill x={348} y={189} text="몸의 왼쪽" cls="cmap-side" font={9} />
+          <Pill x={252} y={189} text="몸의 오른쪽" cls="cmap-side cmap-full" font={9} />
+          <Pill x={300} y={189} text="심장" cls="cmap-side is-heart cmap-full" font={10.5} />
+          <Pill x={348} y={189} text="몸의 왼쪽" cls="cmap-side cmap-full" font={9} />
+          <Pill x={240} y={189} text="오른쪽" cls="cmap-side cmap-mini" font={13} />
+          <Pill x={300} y={189} text="심장" cls="cmap-side is-heart cmap-mini" font={MINI_FONT} />
+          <Pill x={360} y={189} text="왼쪽" cls="cmap-side cmap-mini" font={13} />
           <line x1={300} y1={206} x2={300} y2={384} className="cmap-septum" />
         </g>
 
@@ -372,8 +412,8 @@ export function CirculationMap({
               </text>
             </g>
             <g className="cmap-circ-label is-systemic">
-              <line x1={500} y1={524} x2={520} y2={524} className="cmap-circ-outline is-systemic" />
-              <text x={524} y={528}>
+              <line x1={466} y1={524} x2={486} y2={524} className="cmap-circ-outline is-systemic" />
+              <text x={490} y={528}>
                 온몸순환
               </text>
             </g>
@@ -404,7 +444,8 @@ export function CirculationMap({
                 {r.leader && (
                   <line x1={r.leader[0][0]} y1={r.leader[0][1]} x2={r.leader[1][0]} y2={r.leader[1][1]} className={`cmap-leader is-${e.o2}`} />
                 )}
-                <Pill x={r.label[0]} y={r.label[1]} text={o2Text(e.o2)} cls={`cmap-o2 is-${e.o2}`} />
+                <Pill x={r.label[0]} y={r.label[1]} text={o2Text(e.o2)} cls={`cmap-o2 is-${e.o2} cmap-full`} />
+                <Pill x={r.label[0]} y={r.label[1]} text={O2_LABEL[e.o2].icon} cls={`cmap-o2 is-${e.o2} cmap-mini`} font={13} />
               </g>
             );
           })}
@@ -414,16 +455,15 @@ export function CirculationMap({
         <g className="cmap-exchange" aria-hidden="true">
           {EXCHANGE_ZONES.filter((z) => drawn.has(z.node)).map((z) => {
             const b = nodeBox(MAP_NODES[z.node]);
-            const text = `${z.label} ${z.change === 'up' ? '▲O₂' : '▼O₂'}`;
+            const sign = z.change === 'up' ? '▲O₂' : '▼O₂';
+            const x = b.x + b.w / 2;
+            const y = b.y - 10;
             return (
-              <Pill
-                key={z.node}
-                x={b.x + b.w / 2}
-                y={b.y - 10}
-                text={text}
-                cls={`cmap-zone is-${z.change}`}
-                font={10}
-              />
+              <g key={z.node}>
+                {/* 허파에서는 왼쪽 위의 '허파' 글자와 겹치지 않게 조금 오른쪽에 */}
+                <Pill x={z.node === 'lungCap' ? x + 13 : x} y={y} text={`${z.label} ${sign}`} cls={`cmap-zone is-${z.change} cmap-full`} font={10} />
+                <Pill x={x} y={y} text={sign} cls={`cmap-zone is-${z.change} cmap-mini`} font={MINI_FONT} />
+              </g>
             );
           })}
         </g>
@@ -485,24 +525,27 @@ export function CirculationMap({
                     opacity={inP ? 0.6 : 1}
                   />
                 )}
-                <text x={cx} y={top + 12.5} textAnchor="middle" className="cmap-name">
-                  {node.name}
-                </text>
-                {tags.map((t, i) => {
-                  const s = sizes[i];
-                  const y0 = ty;
-                  ty += s.h + 3;
-                  return (
-                    <g key={t.key} className={t.cls}>
-                      <rect x={cx - s.w / 2} y={y0} width={s.w} height={s.h} rx={6} />
-                      {t.lines.map((line, li) => (
-                        <text key={li} x={cx} y={y0 + 3 + 8.6 + li * TAG_LINE} textAnchor="middle" fontSize={TAG_FONT}>
-                          {line}
-                        </text>
-                      ))}
-                    </g>
-                  );
-                })}
+                <g className="cmap-full">
+                  <text x={cx} y={top + 12.5} textAnchor="middle" className="cmap-name">
+                    {node.name}
+                  </text>
+                  {tags.map((t, i) => {
+                    const s = sizes[i];
+                    const y0 = ty;
+                    ty += s.h + 3;
+                    return (
+                      <g key={t.key} className={t.cls}>
+                        <rect x={cx - s.w / 2} y={y0} width={s.w} height={s.h} rx={6} />
+                        {t.lines.map((line, li) => (
+                          <text key={li} x={cx} y={y0 + 3 + 8.6 + li * TAG_LINE} textAnchor="middle" fontSize={TAG_FONT}>
+                            {line}
+                          </text>
+                        ))}
+                      </g>
+                    );
+                  })}
+                </g>
+                <MiniNodeText name={node.name} tags={tags} box={b} />
               </g>
             );
           })}
@@ -511,14 +554,8 @@ export function CirculationMap({
         {/* 현재 위치 */}
         {currentNode && drawn.has(currentNode) && (
           <g className="cmap-current" aria-hidden="true">
-            <Pill
-              x={MARKER_POS[currentNode].x}
-              y={MARKER_POS[currentNode].y}
-              anchor={MARKER_POS[currentNode].anchor}
-              text="📍 현재 위치"
-              cls="cmap-here"
-              font={10}
-            />
+            <Pill {...MARKER_POS[currentNode]} text="📍 현재 위치" cls="cmap-here cmap-full" font={10} />
+            <Pill {...MARKER_POS[currentNode]} text="📍 여기" cls="cmap-here cmap-mini" font={MINI_FONT} />
           </g>
         )}
       </svg>
@@ -601,20 +638,7 @@ export function MapLegend({ mini = false, showCirculation = false, selecting = f
   );
 }
 
-/** 학습 상태 5가지(아이콘 + 글자 + 색) */
-export function StatusLegend({ className }: { className?: string }) {
-  const order: QuestionStatus[] = ['first-correct', 'hint-correct', 'wrong-then-solved', 'needs-review', 'unchecked'];
-  return (
-    <ul className={['status-legend', className].filter(Boolean).join(' ')} aria-label="학습 상태 표시">
-      {order.map((s) => (
-        <li key={s}>
-          <StatusBadge status={s} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
+/** 학습 상태(아이콘 + 글자 + 색) */
 export function StatusBadge({ status, prefix }: { status: QuestionStatus; prefix?: string }) {
   const m = STATUS_META[status];
   return (

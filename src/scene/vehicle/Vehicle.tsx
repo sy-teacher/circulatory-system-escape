@@ -19,6 +19,7 @@ import {
 } from 'three';
 import type { LocationId } from '../../data/types';
 import { DASHBOARD_ANCHORS, INSTRUMENTS } from '../instruments';
+import type { FocusSpec } from '../focusView';
 import { runtime } from '../runtime';
 import { Hotspot } from '../shared/Hotspot';
 import { Suyeon, type SuyeonProps } from '../character/Suyeon';
@@ -139,6 +140,13 @@ const HOTSPOT_POS: Record<'o2' | 'nav' | 'pressure', [number, number, number]> =
   nav: [SCREEN.nav.x + SCREEN.nav.w * 0.44, SCREEN.nav.h * 0.4, 0.04],
   pressure: [SCREEN.pressure.x + SCREEN.pressure.w * 0.4, SCREEN.pressure.h * 0.4, 0.04],
 };
+
+/** 계기판 단서를 확대해서 볼 때는 그 계기가 크게 들어오게 하고, 계기판 가운데 쪽으로 조금 당겨 옆 계기가 덜 잘리게 한다 */
+function gaugeFocus(id: 'o2' | 'nav' | 'pressure'): FocusSpec {
+  const s = SCREEN[id];
+  const pull = s.x * 0.3;
+  return { at: [s.x - pull, 0, 0.012], w: s.w * 0.6 + Math.abs(pull), h: s.h * 0.7, clear: 0 };
+}
 
 /** 손잡이에서 학생 팔꿈치 쪽으로 이어지는 소매 */
 function sleevePose(side: 1 | -1): { position: [number, number, number]; quaternion: Quaternion; length: number } {
@@ -402,6 +410,7 @@ export function Vehicle({
             label={anchorLabels[anchor]}
             onSelect={onAnchorClick}
             size={0.03}
+            focus={gaugeFocus(DASHBOARD_ANCHORS[anchor])}
           />
         ))}
       </group>

@@ -44,7 +44,10 @@ export interface Question {
   kind: QuestionKind;
   /** 이 문항이 다루는 핵심 개념 */
   conceptIds: string[];
+  /** 문제 문장. 줄을 바꾸면(\n) 둘째 줄부터는 문제 아래에 작은 목록으로 보여 준다 */
   prompt: string;
+  /** 결과 화면에 쓰는 문제 문장. 근거를 미리 알려 주지 않으려고 문제를 짧게 줄였을 때만 적는다 */
+  reportPrompt?: string;
   /** 첫 번째 선택 묶음의 제목(예: 현재 위치, 이름) */
   answerLabel: string;
   /** 두 번째 선택 묶음의 제목(예: 근거, 주된 역할) */

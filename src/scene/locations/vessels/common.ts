@@ -124,6 +124,12 @@ export function wallBasis(L: VesselLayout, t: number, angle: number, inset = 0):
   return { pos, out, tangent: _T.clone(), around };
 }
 
+/** 벽 구멍(곁가지 입구·관찰 창) 가운데의 위치. inset만큼 혈관 안쪽으로 당긴다. */
+export function onWall(L: VesselLayout, hole: { t: number; angle: number }, inset = 0): V3 {
+  const { pos } = wallBasis(L, hole.t, hole.angle, inset);
+  return [pos.x, pos.y, pos.z];
+}
+
 /**
  * 탐사선 경로 기준 위치: t 지점에서 앞(+)으로 ahead, 위로 up, 오른쪽(+)으로 right 만큼 떨어진 점.
  * (탐사선 좌표와 같은 축: 위 = 경로의 N, 오른쪽 = B)

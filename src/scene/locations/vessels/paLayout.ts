@@ -79,14 +79,6 @@ export function paValveFrame(): { center: Vector3; T: Vector3; N: Vector3 } {
   return { center, T, N };
 }
 
-/** 'pa-valveback': 판막 면에서 정차 지점에 가까운 쪽(왼쪽)에 둔다 → 고개를 왼쪽 뒤로 약 130° 돌리면 보인다 */
-export const PA_VALVE_ANCHOR: V3 = (() => {
-  const { center, T, N } = paValveFrame();
-  const B = PA.frames.binormals[0];
-  const p = center.clone().addScaledVector(B, -2.3).addScaledVector(N, 0.7).addScaledVector(T, 0.6);
-  return [p.x, p.y, p.z] as V3;
-})();
-
 /** 'pa-fork': 두 갈래 사이의 갈림 능선(구멍 앞쪽 가장자리)에서 안쪽으로 들어온 곳 */
 export const PA_FORK_ANCHOR: V3 = (() => {
   const w = wallBasis(PA, PA_FORK_HOLE.t + (PA_FORK_HOLE.a * 0.75) / PA.length, PA_FORK_HOLE.angle, 1.1);

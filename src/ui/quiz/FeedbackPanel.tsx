@@ -90,22 +90,15 @@ function CheckLines({ q, fb, answerLabel, reasonLabel }: { q: Question; fb: Feed
 function RunCounter({ runWrong }: { runWrong: number }) {
   const remaining = Math.max(0, MAX_WRONG - runWrong);
   return (
-    <div className="fb-counter">
-      <span className="hud-hearts" role="img" aria-label={`남은 기회 ${remaining}개`}>
+    <p className="fb-counter">
+      <span className="hud-hearts" aria-hidden="true">
         {Array.from({ length: MAX_WRONG }, (_, i) => (
           <HeartIcon key={i} full={i < remaining} />
         ))}
       </span>
-      <span>
-        <strong>
-          현재 탐험의 오답 {Math.min(runWrong, MAX_WRONG)}/{MAX_WRONG}
-        </strong>
-        <span className="fb-counter-note">
-          {' '}
-          · 남은 기회 {remaining} · {MAX_WRONG + 1}번째 오답이면 출발점으로 돌아가요
-        </span>
-      </span>
-    </div>
+      <strong>남은 기회 {remaining}</strong>
+      <span className="fb-counter-note">{MAX_WRONG + 1}번째 오답이면 출발점으로 돌아가요</span>
+    </p>
   );
 }
 
@@ -166,7 +159,8 @@ function FeedbackCard({ fb, step, isLastStep }: CardProps) {
         )}
         <div className="fb-actions">
           <button type="button" className="btn btn-primary" onClick={continueAfterFeedback}>
-            계속 ▶
+            계속
+            <Icon name="right" size={18} />
           </button>
         </div>
       </section>
@@ -193,14 +187,15 @@ function FeedbackCard({ fb, step, isLastStep }: CardProps) {
           <div className="fb-map-note">
             <Icon name="map" />
             <span>지도에 새 구역이 표시되었어요</span>
-            <button type="button" className="btn btn-ghost" onClick={() => setMapOpen(true)}>
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setMapOpen(true)}>
               지도 보기
             </button>
           </div>
         )}
         <div className="fb-actions">
           <button type="button" className="btn btn-primary" onClick={continueAfterFeedback}>
-            {isLastStep ? '출발점에 도착! 계속 ▶' : '다음 구역으로 출발 ▶'}
+            {isLastStep ? '출발점에 도착! 계속' : '다음 구역으로 출발'}
+            <Icon name="right" size={18} />
           </button>
         </div>
       </section>

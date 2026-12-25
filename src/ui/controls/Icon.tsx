@@ -28,7 +28,14 @@ export type IconName =
   | 'eye'
   | 'star'
   | 'ruler'
-  | 'sparkle';
+  | 'sparkle'
+  | 'clock'
+  | 'heart'
+  | 'download'
+  | 'print'
+  | 'copy';
+
+const HEART = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z';
 
 const PATHS: Record<IconName, string> = {
   map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14',
@@ -59,6 +66,11 @@ const PATHS: Record<IconName, string> = {
   star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z',
   ruler: 'M3 16 16 3l5 5L8 21ZM7 12l2 2M10 9l2 2M13 6l2 2',
   sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
+  clock: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 7.5V12l3 2',
+  heart: HEART,
+  download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14',
+  print: 'M7 9V4h10v5M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17M7 14h10v6H7Z',
+  copy: 'M10 8h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 18 20h-8a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 10 8ZM5 15.5v-10A1.5 1.5 0 0 1 6.5 4H15',
 };
 
 export interface IconProps {
@@ -89,8 +101,6 @@ export function Icon({ name, size = 22, className, filled = false }: IconProps) 
     </svg>
   );
 }
-
-const HEART = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z';
 
 /** 남은 기회 하트(채움 = 남음, 빈 하트 = 사용함). 모양으로 구분되어 색만으로 상태를 전달하지 않는다. */
 export function HeartIcon({ full, size = 22 }: { full: boolean; size?: number }) {

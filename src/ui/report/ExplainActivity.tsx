@@ -50,7 +50,7 @@ export function ExplainActivity({ record, showMap = true, headingId, className }
   const done = checks.filter(Boolean).length;
 
   return (
-    <section className={['explain', className].filter(Boolean).join(' ')} aria-labelledby={hid}>
+    <section className={['explain', showMap && 'has-map', className].filter(Boolean).join(' ')} aria-labelledby={hid}>
       <h2 id={hid} className="explain-title">
         <Icon name="chat" />
         30초 설명 활동
@@ -63,52 +63,50 @@ export function ExplainActivity({ record, showMap = true, headingId, className }
         <span className="explain-guide-sub"> (녹음하지 않아요. 마이크도 쓰지 않아요.)</span>
       </p>
 
-      <div className={`explain-grid${showMap ? '' : ' no-map'}`}>
-        {showMap && (
-          <div className="explain-map">
-            <CirculationMap record={mapRecord} currentNode={null} currentLabel={null} mode="complete" showCirculation legend="mini" label="설명할 때 볼 완성된 순환계 지도" />
-          </div>
-        )}
+      {showMap && (
+        <div className="explain-map">
+          <CirculationMap record={mapRecord} currentNode={null} currentLabel={null} mode="complete" showCirculation showStatus={false} legend="none" label="설명할 때 볼 완성된 순환계 지도" />
+        </div>
+      )}
 
-        <div className="explain-side">
-          <div className="explain-card">
-            <h3 className="explain-sub">이렇게 시작해 보세요</h3>
-            <ol className="explain-starters">
-              {EXPLAIN_ACTIVITY.starters.map((s, i) => (
-                <li key={i}>
-                  <Starter text={s} />
-                </li>
-              ))}
-            </ol>
-          </div>
+      <div className="explain-side">
+        <ExplainTimer />
 
-          <div className="explain-card">
-            <h3 className="explain-sub">
-              스스로 점검하기{' '}
-              <span className="explain-count">
-                {done}/{checks.length}
-              </span>
-            </h3>
-            <ul className="explain-checks">
-              {EXPLAIN_ACTIVITY.checklist.map((c, i) => (
-                <li key={i}>
-                  <label className="explain-check">
-                    <input
-                      type="checkbox"
-                      checked={checks[i]}
-                      onChange={(e) => {
-                        const v = e.target.checked;
-                        setChecks((prev) => prev.map((x, j) => (j === i ? v : x)));
-                      }}
-                    />
-                    <span>{c}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="explain-card">
+          <h3 className="explain-sub">이렇게 시작해 보세요</h3>
+          <ol className="explain-starters">
+            {EXPLAIN_ACTIVITY.starters.map((s, i) => (
+              <li key={i}>
+                <Starter text={s} />
+              </li>
+            ))}
+          </ol>
+        </div>
 
-          <ExplainTimer />
+        <div className="explain-card">
+          <h3 className="explain-sub">
+            스스로 점검하기{' '}
+            <span className="explain-count">
+              {done}/{checks.length}
+            </span>
+          </h3>
+          <ul className="explain-checks">
+            {EXPLAIN_ACTIVITY.checklist.map((c, i) => (
+              <li key={i}>
+                <label className="explain-check">
+                  <input
+                    type="checkbox"
+                    checked={checks[i]}
+                    onChange={(e) => {
+                      const v = e.target.checked;
+                      setChecks((prev) => prev.map((x, j) => (j === i ? v : x)));
+                    }}
+                  />
+                  <span>{c}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>
@@ -155,26 +153,27 @@ function ExplainTimer() {
 
   return (
     <div className="explain-card explain-timer no-print">
-      <h3 className="explain-sub">
-        {total}초 타이머 <span className="explain-optional">(선택)</span>
-      </h3>
       <div className="explain-timer-row">
-        <svg className="explain-ring" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-          <circle cx={32} cy={32} r={r} className="explain-ring-bg" />
-          <circle
-            cx={32}
-            cy={32}
-            r={r}
-            className={`explain-ring-fg${left <= 10 ? ' is-low' : ''}`}
-            strokeDasharray={circ}
-            strokeDashoffset={circ * (1 - ratio)}
-            transform="rotate(-90 32 32)"
-          />
-        </svg>
-        <div className="explain-time" role="timer" aria-live="off" aria-label={`남은 시간 ${left}초`}>
-          {left}
-          <span className="explain-time-unit">초</span>
+        <div className="explain-clock">
+          <svg className="explain-ring" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+            <circle cx={32} cy={32} r={r} className="explain-ring-bg" />
+            <circle
+              cx={32}
+              cy={32}
+              r={r}
+              className={`explain-ring-fg${left <= 10 ? ' is-low' : ''}`}
+              strokeDasharray={circ}
+              strokeDashoffset={circ * (1 - ratio)}
+              transform="rotate(-90 32 32)"
+            />
+          </svg>
+          <span className="explain-time" role="timer" aria-live="off" aria-label={`남은 시간 ${left}초`}>
+            {left}
+          </span>
         </div>
+        <h3 className="explain-sub">
+          {total}초 타이머 <span className="explain-optional">(선택)</span>
+        </h3>
         <div className="explain-timer-btns">
           <button type="button" className="btn btn-secondary btn-small" onClick={start} disabled={running}>
             <Icon name="play" filled size={18} />
@@ -207,13 +206,14 @@ export function ExplainActivityDialog({ onClose, record }: { onClose: () => void
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div ref={ref} className="explain-dialog" role="dialog" aria-modal="true" aria-labelledby={`${hid}-t`} tabIndex={-1}>
-        <button ref={closeRef} type="button" className="btn btn-ghost btn-icon explain-close" aria-label="설명 활동 닫기" onClick={onClose}>
+      <div ref={ref} className="explain-dialog on-paper" role="dialog" aria-modal="true" aria-labelledby={`${hid}-t`} tabIndex={-1}>
+        <button ref={closeRef} type="button" className="btn btn-icon explain-close" aria-label="설명 활동 닫기" onClick={onClose}>
           <Icon name="close" />
         </button>
         <ExplainActivity record={record} headingId={`${hid}-t`} />
         <div className="explain-dialog-actions">
           <button type="button" className="btn btn-primary" onClick={onClose}>
+            <Icon name="check" />
             다 했어요
           </button>
         </div>

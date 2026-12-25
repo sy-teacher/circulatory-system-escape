@@ -9,6 +9,7 @@
   border: 1px solid var(--paper-line);
   border-radius: 16px;
   padding: 10px 10px 8px;
+  container-type: inline-size;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -47,6 +48,17 @@
 }
 .cmap-svg text {
   fill: var(--paper-text);
+}
+
+/* 넓은 지도는 문장까지(.cmap-full), 좁은 지도는 큰 이름과 기호만(.cmap-mini) 보여 준다 */
+.cmap-mini {
+  display: none;
+}
+.cmap-svg .cmap-full .cmap-name {
+  font-size: 13px;
+}
+.cmap-svg .cmap-mini .cmap-name {
+  font-size: 20px;
 }
 
 /* 영역 */
@@ -185,7 +197,6 @@
   stroke-width: 1;
 }
 .cmap-svg .cmap-name {
-  font-size: 13px;
   font-weight: 800;
   paint-order: stroke;
   stroke: rgba(255, 255, 255, 0.9);
@@ -377,21 +388,24 @@
   border-radius: 12px;
 }
 
-/* 학습 상태 범례(어두운 패널·종이 양쪽에서 사용) */
-.status-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .status-badge-prefix {
   margin-right: 2px;
   padding-right: 6px;
   border-right: 1px solid rgba(27, 17, 36, 0.35);
 }
 
+@container (max-width: 460px) {
+  .cmap-full {
+    display: none;
+  }
+  .cmap-mini {
+    display: inline;
+  }
+  .cmap-svg .cmap-region-label,
+  .cmap-svg .cmap-circ-label text {
+    font-size: 18px;
+  }
+}
 @media print {
   .cmap {
     border-color: #bbb;

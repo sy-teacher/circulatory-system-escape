@@ -46,9 +46,22 @@ export interface ZoneRow {
   stepId: string;
   order: number;
   name: string;
+  /** 한 줄 요약에 쓰는 짧은 이름. 아직 풀지 않은 곳은 번호만 보여 준다(정답 노출 방지) */
+  short: string;
   status: QuestionStatus;
   reasonOnly: boolean;
-  attempts: number;
+}
+
+export interface StatusGroup {
+  status: QuestionStatus;
+  rows: ZoneRow[];
+}
+
+const STATUS_ORDER: QuestionStatus[] = ['first-correct', 'hint-correct', 'wrong-then-solved', 'needs-review', 'unchecked'];
+
+/** 학습 상태가 같은 것끼리 묶는다. 해당하는 곳이 없는 상태는 뺀다. */
+export function groupByStatus(rows: ZoneRow[]): StatusGroup[] {
+  return STATUS_ORDER.map((status) => ({ status, rows: rows.filter((r) => r.status === status) })).filter((g) => g.rows.length > 0);
 }
 
 export interface Report {
@@ -74,6 +87,15 @@ export interface Report {
   totalHints: number;
 }
 
+const REVIEW_NAMES: Record<string, string> = {
+  R1: '적혈구',
+  R2: '혈장',
+  R3: '백혈구',
+  R4: '혈소판',
+  R5: '혈관 구조',
+  R6: '세포호흡',
+};
+
 function stepLabel(record: LearningRecord, stepId: string): string {
   const step = ROUTE.find((s) => s.id === stepId)!;
   const q = getQuestion(step.questionId);
@@ -81,17 +103,9 @@ function stepLabel(record: LearningRecord, stepId: string): string {
     const solved = record.latest[q.id]?.solved;
     return `${step.order}단계 · ${solved || record.escaped ? step.solvedName : '아직 밝혀내지 못한 구역'}`;
   }
-  const names: Record<string, string> = {
-    R1: '적혈구',
-    R2: '혈장',
-    R3: '백혈구',
-    R4: '혈소판',
-    R5: '혈관 구조',
-    R6: '세포호흡',
-  };
   // 아직 만나지 않은 복습은 이름(=정답)을 숨긴다
   if (!record.firstResponses[q.id] && !record.escaped) return `복습 ${step.order} · 아직 만나지 않은 관찰`;
-  return `복습 ${step.order} · ${names[step.id] ?? ''}`;
+  return `복습 ${step.order} · ${REVIEW_NAMES[step.id] ?? ''}`;
 }
 
 export function buildReport(record: LearningRecord, now: number): Report {
@@ -131,7 +145,7 @@ export function buildReport(record: LearningRecord, now: number): Report {
       stepId: step.id,
       kind: q.kind,
       label: stepLabel(record, step.id),
-      prompt: q.prompt,
+      prompt: q.reportPrompt ?? q.prompt,
       status: questionStatus(record, q.id),
       reasonOnly: isReasonOnlyMiss(record, q.id),
       answerLabel: q.answerLabel,
@@ -191,15 +205,16 @@ export function buildReport(record: LearningRecord, now: number): Report {
   } as Report['core'];
   const zones: ZoneRow[] = coreSteps.map((s) => {
     const status = questionStatus(record, s.questionId);
+    const known = !!record.latest[s.questionId]?.solved || record.escaped;
     core[status] += 1;
     if (record.latest[s.questionId]?.solved) core.solved += 1;
     return {
       stepId: s.id,
       order: s.order,
-      name: record.latest[s.questionId]?.solved || record.escaped ? s.solvedName : '아직 밝혀내지 못한 구역',
+      name: known ? s.solvedName : '아직 밝혀내지 못한 구역',
+      short: known ? `${s.order}단계 ${s.solvedName}` : `${s.order}단계`,
       status,
       reasonOnly: isReasonOnlyMiss(record, s.questionId),
-      attempts: record.latest[s.questionId]?.attempts ?? 0,
     };
   });
   const reviewRows: ZoneRow[] = [...reviewSteps]
@@ -208,21 +223,24 @@ export function buildReport(record: LearningRecord, now: number): Report {
       stepId: s.id,
       order: s.order,
       name: stepLabel(record, s.id),
+      short: record.firstResponses[s.questionId] || record.escaped ? (REVIEW_NAMES[s.id] ?? '') : `복습 ${s.order}`,
       status: questionStatus(record, s.questionId),
       reasonOnly: isReasonOnlyMiss(record, s.questionId),
-      attempts: record.latest[s.questionId]?.attempts ?? 0,
     }));
 
   const hintItems = items
     .filter((i) => (record.hintsRevealed[i.questionId] ?? 0) > 0)
     .map((i) => ({ label: i.label, hints: record.hintsRevealed[i.questionId] ?? 0, status: i.status }));
 
+  // 탐험 시간은 마지막 활동까지만 잰다(탈출한 뒤나 며칠 뒤에 다시 열어 보아도 늘어나지 않게).
+  const endedAt = Math.min(now, record.escapedAt ?? record.updatedAt);
+
   return {
     title: record.escaped ? '탈출 성공' : '탐험 중간 기록',
     complete: record.escaped,
     generatedAt: now,
     startedAt: record.startedAt,
-    elapsedMinutes: Math.max(0, Math.round((now - record.startedAt) / 60000)),
+    elapsedMinutes: Math.max(0, Math.round((endedAt - record.startedAt) / 60000)),
     runId: record.runId,
     restartCount: record.restartCount,
     runWrong: record.runWrong,

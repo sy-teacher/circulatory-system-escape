@@ -5,6 +5,7 @@
 // ※ 이 공간에는 정답 장소 이름을 쓰지 않는다. 허파꽈리도 없다.
 
 import { useMemo } from 'react';
+import type { FocusSpec } from '../focusView';
 import { BloodCells } from '../shared/BloodCells';
 import { Hotspot } from '../shared/Hotspot';
 import { ARROW_COLOR, FlowArrow, LearningSign, Molecules, type LegendItem } from '../shared/Molecules';
@@ -39,6 +40,10 @@ const R6_LEGEND: LegendItem[] = [
 ];
 
 const ANCHOR_IDS = Object.keys(SYS_ANCHORS);
+const FOCUS: Record<string, FocusSpec> = {
+  'sc-exchange': { w: 1.7, h: 1.4 },
+  'sc-respiration': { at: R6_CELL.center.toArray(), w: 2.4, h: 2.3 },
+};
 
 function SystemicCapillaries(props: LocationProps) {
   const { lowSpec, reduceMotion } = props;
@@ -110,6 +115,7 @@ function SystemicCapillaries(props: LocationProps) {
           label={props.anchorLabels[a]}
           onSelect={props.onAnchorClick}
           size={0.5}
+          focus={FOCUS[a]}
         />
       ))}
     </group>

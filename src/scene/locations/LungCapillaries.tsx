@@ -5,6 +5,7 @@
 // ※ 적혈구와 탐사선은 주머니 안으로 들어가지 않는다. 주머니에 정답 이름을 붙이지 않는다('공기'만 표시).
 
 import { useMemo } from 'react';
+import type { FocusSpec } from '../focusView';
 import { BloodCells } from '../shared/BloodCells';
 import { Hotspot } from '../shared/Hotspot';
 import { ARROW_COLOR, CanvasLabel, FlowArrow, LearningSign, Molecules, type LegendItem } from '../shared/Molecules';
@@ -34,6 +35,11 @@ const LUNG_LEGEND: LegendItem[] = [
 ];
 
 const ANCHOR_IDS = Object.keys(LUNG_ANCHORS);
+const FOCUS: Record<string, FocusSpec> = {
+  'lc-gas': { w: 1.7, h: 1.4 },
+  // 돋보기와 분리 캡슐을 함께 보여 준다
+  'lc-plasma': { at: R2_VIEWER.magnifier.clone().lerp(R2_VIEWER.capsule, 0.46).toArray(), w: 2.5, h: 1.8 },
+};
 
 function LungCapillaries(props: LocationProps) {
   const { lowSpec, reduceMotion } = props;
@@ -108,6 +114,7 @@ function LungCapillaries(props: LocationProps) {
           label={props.anchorLabels[a]}
           onSelect={props.onAnchorClick}
           size={0.5}
+          focus={FOCUS[a]}
         />
       ))}
     </group>

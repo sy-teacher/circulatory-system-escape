@@ -74,10 +74,11 @@ export function TitleScreen() {
             <p className="title-standard">[9과13-02] 순환계의 구조와 기능을 이해하고, 혈액의 순환 경로를 종합하여 발표할 수 있다.</p>
             <p className="title-meta">
               <span className="chip">
-                <span aria-hidden="true">⏱️</span> 약 20분
+                <Icon name="clock" size={18} />약 20분
               </span>
               <span className="chip">
-                <span aria-hidden="true">🫀</span> 핵심 10단계 + 복습 6개
+                <Icon name="heart" size={18} />
+                핵심 10단계 + 복습 6개
               </span>
             </p>
           </div>

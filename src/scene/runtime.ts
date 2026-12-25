@@ -8,6 +8,14 @@ export const BEAT_PERIOD = 60 / 64;
 /** 박동 기준 시각(performance.now 기준, ms). 효과음도 이 시각에 맞춘다. */
 export const BEAT_EPOCH = typeof performance !== 'undefined' ? performance.now() : 0;
 
+/** 확대해서 볼 대상: 월드 위치와 화면에 담을 크기의 절반, 앞을 비울 거리 비율 */
+export interface FocusTarget {
+  at: Vector3;
+  w: number;
+  h: number;
+  clear: number;
+}
+
 export const runtime = {
   /** 둘러보기 각도(라디안). yaw: 좌우(+는 왼쪽), pitch: 위아래(+는 위) */
   yaw: 0,
@@ -17,6 +25,11 @@ export const runtime = {
   /** 카메라 화각(확대 관찰 시 좁아짐) */
   fov: 62,
   targetFov: 62,
+  /** 화면 옮김(-1~1): 확대해서 볼 때 대상을 패널 사이 빈 자리로 보낸다 */
+  shiftX: 0,
+  shiftY: 0,
+  targetShiftX: 0,
+  targetShiftY: 0,
 
   /** 조향 입력(-1 왼쪽 ~ 1 오른쪽). 키보드·화면 버튼이 쓴다. */
   steerInput: 0,
@@ -31,8 +44,10 @@ export const runtime = {
   /** 현재 공간의 자유 반지름(조향 한계 계산용) */
   freeRadius: 4,
 
-  /** 관찰 지점(anchor) 이름 → 월드 위치. Hotspot이 매 프레임 갱신한다. */
-  anchors: new Map<string, Vector3>(),
+  /** 관찰 지점(anchor) 이름 → 확대해서 볼 대상. Hotspot이 매 프레임 갱신한다. */
+  anchors: new Map<string, FocusTarget>(),
+  /** 지금 확대해서 보고 있는 관찰 지점(없으면 null) */
+  focusAnchor: null as string | null,
 
   /** 이동 진행률(0~1). HUD 진행 막대가 requestAnimationFrame으로 읽는다. */
   travelProgress: 0,
@@ -57,6 +72,8 @@ export function resetView(): void {
   runtime.targetYaw = 0;
   runtime.targetPitch = 0;
   runtime.targetFov = 62;
+  runtime.targetShiftX = 0;
+  runtime.targetShiftY = 0;
 }
 
 /** 주어진 시각(초, 장면 시간)의 박동 값 계산 */

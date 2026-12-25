@@ -1,8 +1,8 @@
 // 관찰 단서 목록(왼쪽, 좁은 화면에서는 위쪽). 관찰·추론 단계에서만 보인다.
-// 안 본 단서: '관찰 지점 k · 제목' 버튼 → 카메라가 그 지점을 바라보며 단서를 확인한다.
-// 본 단서: ✓ 제목 + 내용 전체.
+// 안 본 단서: 번호 + 제목 → 누르면 카메라가 그 지점을 바라보며 단서를 확인한다.
+// 본 단서: 번호 자리에 ✓, 제목 아래에 내용 전체.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { canInfer, observedCount } from '../../state/logic';
 import { stepAt } from '../../state/selectors';
 import { useApp } from '../../state/store';
@@ -17,11 +17,20 @@ export function clueItemId(clueId: string): string {
 
 export function ClueTray() {
   const game = useApp((s) => s.game);
+  const focusedClueId = useApp((s) => s.focusedClueId);
   const focusClue = useApp((s) => s.focusClue);
   const openQuestion = useApp((s) => s.openQuestion);
   const compactScreen = useMediaQuery(COMPACT_QUERY);
   // 사용자가 직접 접거나 편 상태(단계·국면이 바뀌면 기본값으로 돌아간다)
   const [override, setOverride] = useState<{ key: string; open: boolean } | null>(null);
+
+  // 대화를 넘기고 관찰이 시작되면 포커스가 갈 곳이 없어진다. 첫 단서로 옮겨 키보드로도 바로 이어 갈 수 있게 한다.
+  const observing = game?.phase === 'observe' ? `${game.runId}|${game.stepIndex}` : null;
+  useEffect(() => {
+    if (!observing || (document.activeElement && document.activeElement !== document.body)) return;
+    const first = document.querySelector<HTMLElement>('.clue-item:not(.is-observed) .clue-row') ?? document.querySelector<HTMLElement>('.clue-row');
+    first?.focus({ preventScroll: true });
+  }, [observing]);
 
   if (!game || (game.phase !== 'observe' && game.phase !== 'question')) return null;
   const step = stepAt(game);
@@ -31,9 +40,11 @@ export function ClueTray() {
   const ready = canInfer(game);
   const isReview = step.kind === 'review';
 
-  const key = `${game.runId}|${step.id}|${game.phase}`;
-  // 좁은 화면에서 추론 중에는 퀴즈가 아래를 차지하므로 목록을 기본으로 접는다.
-  const defaultOpen = !(compactScreen && game.phase === 'question');
+  // 휴대폰에서 단서를 확대해서 보는 동안에는 목록을 접어 장면을 넓게 보여 주고, 카드를 닫으면 다시 편다.
+  const looking = compactScreen && focusedClueId !== null;
+  const key = `${game.runId}|${step.id}|${game.phase}|${looking}`;
+  // 좁은 화면에서 추론 중에는 퀴즈가 아래를 차지하므로 이때도 목록을 기본으로 접는다.
+  const defaultOpen = !(looking || (compactScreen && game.phase === 'question'));
   const open = override?.key === key ? override.open : defaultOpen;
   const toggle = () => setOverride({ key, open: !open });
 
@@ -68,48 +79,35 @@ export function ClueTray() {
       )}
 
       <div id="clue-tray-body" className="clue-tray-body" hidden={!open}>
-        <p className="clue-total">이곳의 관찰 지점 {step.clues.length}곳</p>
         <ol className="clue-list">
           {step.clues.map((c, i) => {
             const observed = seen.includes(c.id);
-            if (!observed) {
-              return (
-                <li key={c.id} className="clue-item">
-                  <button type="button" id={clueItemId(c.id)} className="btn clue-btn" onClick={() => focusClue(c.id)}>
-                    <Icon name="eye" size={20} />
-                    <span>
-                      관찰 지점 {i + 1} · {c.title}
-                    </span>
-                  </button>
-                </li>
-              );
-            }
+            const current = c.id === focusedClueId;
             return (
-              <li key={c.id} className="clue-item is-observed">
+              <li key={c.id} className={`clue-item${observed ? ' is-observed' : ''}${current ? ' is-current' : ''}`}>
                 <button
                   type="button"
                   id={clueItemId(c.id)}
-                  className="clue-revisit"
+                  className="clue-row"
                   onClick={() => focusClue(c.id)}
-                  aria-label={`관찰 지점 ${i + 1} 다시 보기: ${c.title} (확인함)`}
+                  aria-label={observed ? `관찰 지점 ${i + 1} 다시 보기: ${c.title} (확인함)` : `관찰 지점 ${i + 1} 보기: ${c.title}`}
                 >
-                  <span className="clue-check" aria-hidden="true">
-                    <Icon name="check" size={18} />
+                  <span className="clue-mark" aria-hidden="true">
+                    {observed ? <Icon name="check" size={18} /> : i + 1}
                   </span>
                   <span className="clue-title">{c.title}</span>
-                  <span className="clue-revisit-hint" aria-hidden="true">
-                    다시 보기
+                  <span className="clue-go" aria-hidden="true">
+                    {observed ? '다시 보기' : '보기'}
                   </span>
                 </button>
-                <p className="clue-text">{c.text}</p>
+                {observed && <p className="clue-text">{c.text}</p>}
               </li>
             );
           })}
         </ol>
-        {game.phase === 'question' && <p className="clue-help">추론하는 중에도 단서를 다시 볼 수 있어요.</p>}
       </div>
 
-      {game.phase === 'observe' && (
+      {game.phase === 'observe' && !(looking && !open) && (
         <div className="clue-infer">
           <button
             type="button"
@@ -122,7 +120,7 @@ export function ClueTray() {
             추론하기
           </button>
           <p id="clue-infer-help" className="clue-help">
-            {ready ? '단서가 모였어요! 위치와 근거를 골라 볼까요? ' : ''}모든 관찰 단서를 확인하면 추론할 수 있어요
+            {ready ? '단서가 모였어요! 위치와 근거를 골라 볼까요?' : `단서 ${min - n}개를 더 확인하면 추론할 수 있어요.`}
           </p>
         </div>
       )}

@@ -147,6 +147,7 @@ export function ExplorationFlag({ base, dir, viewer, lowSpec, reduceMotion, anch
         label={label}
         onSelect={onSelect}
         size={0.6}
+        focus={{ at: [CLOTH_W * 0.4, POLE * 0.55, 0], w: 1.4, h: 1.45 }}
       />
     </group>
   );

@@ -316,6 +316,8 @@ describe('기타 선택자', () => {
     expect(choiceText(q, 's1-a-lv-aorta')).toBe('좌심실 → 대동맥');
     expect(choiceText(q, q.correctReason)).toBe(q.reasonOptions.find((o) => o.id === q.correctReason)!.text);
     expect(choiceText(q, 'unknown-id')).toBe('unknown-id');
+    // 문제를 고치기 전에 고른 보기는 그때 문구로
+    expect(choiceText(getQuestion('q-s5'), 's5-a-pa')).toBe('폐동맥');
   });
 
   it('stepAt은 범위를 벗어난 stepIndex를 안전하게 자른다', () => {

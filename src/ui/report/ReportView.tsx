@@ -2,15 +2,15 @@
 // 이름을 입력받지 않고, 어디에도 전송하지 않는다(인쇄·복사는 학생이 직접).
 // 인쇄할 때 보고서만 보이도록 document.body 바로 아래에 그린다(@media print에서 나머지를 숨김).
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ROUTE } from '../../data/route';
-import { buildReport, type Report, type ReportItem } from '../../report/buildReport';
+import { buildReport, groupByStatus, type Report, type ReportItem, type ZoneRow } from '../../report/buildReport';
 import { reportToText } from '../../report/reportText';
 import { useApp } from '../../state/store';
-import type { LearningRecord, QuestionStatus } from '../../state/types';
+import type { LearningRecord } from '../../state/types';
 import { Icon } from '../controls/Icon';
-import { CirculationMap, StatusBadge, StatusLegend } from '../map/CirculationMap';
+import { CirculationMap, StatusBadge } from '../map/CirculationMap';
 import { useDialogA11y } from '../settings/SettingsPanel';
 import { ExplainActivity } from './ExplainActivity';
 import { EXPLAIN_ACTIVITY } from '../../data/dialogue';
@@ -133,22 +133,22 @@ function ReportDialog({ record, archived }: { record: LearningRecord | null; arc
           </span>
           <div className="report-toolbar-btns">
             <button type="button" className="btn btn-small" onClick={doDownloadImage} disabled={!report || imageStatus === 'preparing'} aria-busy={imageStatus === 'preparing'}>
-              <Icon name="report" size={18} />
+              <Icon name="download" size={18} />
               {imageStatus === 'preparing' ? '이미지 만드는 중…' : '이미지 다운로드'}
             </button>
             <button type="button" className="btn btn-small" onClick={() => window.print()} disabled={!report}>
-              <Icon name="report" size={18} />
+              <Icon name="print" size={18} />
               인쇄
             </button>
             <button ref={copyRef} type="button" className="btn btn-small" onClick={doCopy} disabled={!report}>
-              <Icon name="book" size={18} />
+              <Icon name="copy" size={18} />
               결과 텍스트 복사
             </button>
-            <button ref={closeRef} type="button" className="btn btn-primary btn-small" onClick={closeReport}>
-              <Icon name="close" size={18} />
-              닫기
-            </button>
           </div>
+          <button ref={closeRef} type="button" className="btn btn-primary btn-small report-close" title="닫기 (Esc)" onClick={closeReport}>
+            <Icon name="close" size={18} />
+            닫기
+          </button>
           <p className="report-copy-msg" aria-live="polite">
             {imageStatus === 'preparing' && '보고서 전체를 PNG 이미지로 만들고 있어요. 잠시 기다려 주세요.'}
             {imageStatus === 'failed' && '이미지 저장을 완료하지 못했어요. 이미지 다운로드를 다시 눌러 주세요.'}
@@ -159,7 +159,7 @@ function ReportDialog({ record, archived }: { record: LearningRecord | null; arc
         </div>
 
         {copy === 'failed' && report && (
-          <div className="report-sheet report-fallback no-print">
+          <div className="report-sheet report-fallback on-paper no-print">
             <label htmlFor={`${titleId}-text`} className="report-fallback-label">
               결과 텍스트(전체 선택: Ctrl+A, 복사: Ctrl+C)
             </label>
@@ -170,7 +170,7 @@ function ReportDialog({ record, archived }: { record: LearningRecord | null; arc
         {report && record ? (
           <ReportSheet report={report} record={record} archived={archived} titleId={titleId} />
         ) : (
-          <div className="report-sheet">
+          <div className="report-sheet on-paper">
             <h1 id={titleId} className="report-title">
               아직 결과가 없어요
             </h1>
@@ -183,8 +183,6 @@ function ReportDialog({ record, archived }: { record: LearningRecord | null; arc
 }
 
 // ── 보고서 본문 ──────────────────────────────────────────────────
-
-const STATUS_ORDER: QuestionStatus[] = ['first-correct', 'hint-correct', 'wrong-then-solved', 'needs-review', 'unchecked'];
 
 function stepLabelFor(report: Report, record: LearningRecord, questionId: string): string {
   const item = report.wrongItems.find((i) => i.questionId === questionId);
@@ -199,7 +197,7 @@ function stepLabelFor(report: Report, record: LearningRecord, questionId: string
 function ReportSheet({ report, record, archived, titleId }: { report: Report; record: LearningRecord; archived: boolean; titleId: string }) {
   const r = report;
   return (
-    <article className="report-sheet">
+    <article className="report-sheet on-paper">
       <header className="report-head">
         <p className="report-kicker">《순환계 방탈출: 수연쌤과 혈관 탐험》 학습 진단 보고서</p>
         <h1 id={titleId} className="report-title">
@@ -241,14 +239,10 @@ function ReportSheet({ report, record, archived, titleId }: { report: Report; re
             <strong className="report-stat-value">{r.totalHints}개</strong>
           </div>
         </div>
-        <ul className="report-status-counts" aria-label="핵심 단계 학습 상태별 개수">
-          {STATUS_ORDER.map((s) => (
-            <li key={s}>
-              <StatusBadge status={s} />
-              <strong>{r.core[s]}</strong>
-            </li>
-          ))}
-        </ul>
+        <h3 id={`${titleId}-zones`} className="report-h3">
+          구역별 학습 상태
+        </h3>
+        <ZoneSummary zones={r.zones} labelledBy={`${titleId}-zones`} />
       </section>
 
       <section className="report-section report-map-section" aria-labelledby={`${titleId}-map`}>
@@ -264,91 +258,48 @@ function ReportSheet({ report, record, archived, titleId }: { report: Report; re
         {!r.complete && <p className="report-note">아직 해결하지 않은 구역은 지도에 나타나지 않아요.</p>}
       </section>
 
-      <section className="report-section" aria-labelledby={`${titleId}-zones`}>
-        <h2 id={`${titleId}-zones`}>구역별 학습 상태</h2>
-        <StatusLegend className="report-legend" />
-        <div className="report-table-wrap">
-          <table className="report-table">
-            <caption className="visually-hidden">핵심 10단계의 처음 응답 결과와 학습 상태</caption>
-            <thead>
-              <tr>
-                <th scope="col">단계</th>
-                <th scope="col">구역</th>
-                <th scope="col">학습 상태</th>
-                <th scope="col">시도</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.zones.map((z) => (
-                <tr key={z.stepId} className={`is-${z.status}`}>
-                  <td>{z.order}단계</td>
-                  <td>{z.name}</td>
-                  <td>
-                    <StatusBadge status={z.status} />
-                    {z.reasonOnly && <span className="report-flag">위치는 맞혔지만 근거 확인이 필요함</span>}
-                  </td>
-                  <td>{z.attempts > 0 ? `${z.attempts}번` : '-'}</td>
-                </tr>
+      {/* 보고서에서 가장 중요한 부분이라 눈에 띄게 보여 준다 */}
+      <div className="report-focus">
+        <section className="report-section" aria-labelledby={`${titleId}-wrong`}>
+          <h2 id={`${titleId}-wrong`}>
+            <Icon name="retry" />
+            틀렸던 문제 다시 보기{' '}
+            {r.wrongItems.length > 0 && <span className="report-count">{r.wrongItems.length}문제</span>}
+          </h2>
+          {r.wrongItems.length === 0 ? (
+            <p className="report-empty">처음 응답에서 틀린 문제가 없어요. 단서를 꼼꼼히 살펴본 덕분이에요!</p>
+          ) : (
+            <div className="report-cards">
+              {r.wrongItems.map((it) => (
+                <WrongCard key={it.questionId} item={it} />
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          )}
+        </section>
 
-        <h3 className="report-h3">복습(보너스 관찰) — 오답 수에 포함되지 않아요</h3>
-        <div className="report-table-wrap">
-          <table className="report-table">
-            <caption className="visually-hidden">복습 6개의 처음 응답 결과</caption>
-            <thead>
-              <tr>
-                <th scope="col">복습</th>
-                <th scope="col">학습 상태</th>
-                <th scope="col">시도</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.reviewRows.map((z) => (
-                <tr key={z.stepId}>
-                  <td>{z.status === 'unchecked' ? `복습 ${z.order} · 아직 만나지 않은 관찰` : z.name}</td>
-                  <td>
-                    <StatusBadge status={z.status} />
-                    {z.reasonOnly && <span className="report-flag">이름은 맞혔지만 역할 확인이 필요함</span>}
-                  </td>
-                  <td>{z.attempts > 0 ? `${z.attempts}번` : '-'}</td>
-                </tr>
+        <section className="report-section" aria-labelledby={`${titleId}-concepts`}>
+          <h2 id={`${titleId}-concepts`}>
+            <Icon name="book" />
+            보충할 개념{' '}
+            {r.conceptGroups.length > 0 && <span className="report-count">{r.conceptGroups.length}개</span>}
+          </h2>
+          {r.conceptGroups.length === 0 ? (
+            <p className="report-empty">
+              {/* 진행 중에는 정답이 드러날 수 있는 개념을 숨기므로 '없다'고 말하지 않는다 */}
+              {r.complete || r.wrongItems.length === 0 ? '보충할 개념이 없어요.' : '탐험을 마치면 보충할 개념을 여기에서 볼 수 있어요.'}
+            </p>
+          ) : (
+            <div className="report-cards">
+              {r.conceptGroups.map((g) => (
+                <article key={g.concept.id} className="report-card is-concept">
+                  <h3 className="report-card-title">{g.concept.name}</h3>
+                  <p>{g.concept.explanation}</p>
+                </article>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="report-section" aria-labelledby={`${titleId}-wrong`}>
-        <h2 id={`${titleId}-wrong`}>틀렸던 문제 다시 보기</h2>
-        {r.wrongItems.length === 0 ? (
-          <p className="report-empty">처음 응답에서 틀린 문제가 없어요. 단서를 꼼꼼히 살펴본 덕분이에요!</p>
-        ) : (
-          <div className="report-cards">
-            {r.wrongItems.map((it) => (
-              <WrongCard key={it.questionId} item={it} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="report-section" aria-labelledby={`${titleId}-concepts`}>
-        <h2 id={`${titleId}-concepts`}>보충할 개념</h2>
-        {r.conceptGroups.length === 0 ? (
-          <p className="report-empty">보충이 필요한 개념이 발견되지 않았어요.</p>
-        ) : (
-          <div className="report-cards">
-            {r.conceptGroups.map((g) => (
-              <article key={g.concept.id} className="report-card is-concept">
-                <h3 className="report-card-title">{g.concept.name}</h3>
-                <p>{g.concept.explanation}</p>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+            </div>
+          )}
+        </section>
+      </div>
 
       <section className="report-section" aria-labelledby={`${titleId}-hints`}>
         <h2 id={`${titleId}-hints`}>힌트 사용</h2>
@@ -418,6 +369,32 @@ function ReportSheet({ report, record, archived, titleId }: { report: Report; re
   );
 }
 
+/** 구역별 학습 상태: 상태마다 한 줄로 짧게(자세한 내용은 바로 아래 '틀렸던 문제 다시 보기'에서 본다) */
+function ZoneSummary({ zones, labelledBy }: { zones: ZoneRow[]; labelledBy: string }) {
+  return (
+    <ul className="report-zones" aria-labelledby={labelledBy}>
+      {groupByStatus(zones).map((g) => (
+        <li key={g.status}>
+          <span>
+            <StatusBadge status={g.status} /> <strong>{g.rows.length}곳</strong>
+          </span>
+          {/* 아직 확인하지 않은 구역은 개수만 알려 준다 */}
+          {g.status !== 'unchecked' && (
+            <span className="report-zones-names">
+              {g.rows.map((z, i) => (
+                <Fragment key={z.stepId}>
+                  {i > 0 && ' · '}
+                  <span>{z.short}</span>
+                </Fragment>
+              ))}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function WrongCard({ item: it }: { item: ReportItem }) {
   return (
     <article className={`report-card is-${it.status}`}>
@@ -430,9 +407,6 @@ function WrongCard({ item: it }: { item: ReportItem }) {
           <span className={`report-answer ${it.firstAnswerCorrect ? 'is-ok' : 'is-no'}`}>
             {it.answerLabel}: {it.firstAnswerText} <span className="report-answer-mark">{it.firstAnswerCorrect ? '(맞음 ✓)' : '(다시 확인 ✗)'}</span>
           </span>
-          <span className="report-sep" aria-hidden="true">
-            {' / '}
-          </span>
           <span className={`report-answer ${it.firstReasonCorrect ? 'is-ok' : 'is-no'}`}>
             {it.reasonLabel}: {it.firstReasonText} <span className="report-answer-mark">{it.firstReasonCorrect ? '(맞음 ✓)' : '(다시 확인 ✗)'}</span>
           </span>
@@ -441,7 +415,12 @@ function WrongCard({ item: it }: { item: ReportItem }) {
         <dd>
           {it.correctAnswerText ? (
             <>
-              {it.answerLabel}: {it.correctAnswerText} / {it.reasonLabel}: {it.correctReasonText}
+              <span className="report-answer">
+                {it.answerLabel}: {it.correctAnswerText}
+              </span>
+              <span className="report-answer">
+                {it.reasonLabel}: {it.correctReasonText}
+              </span>
             </>
           ) : (
             <span className="report-hidden-answer">(해결하면 공개됩니다)</span>

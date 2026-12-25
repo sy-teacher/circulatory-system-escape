@@ -1,7 +1,18 @@
 // 결과 보고서를 복사용 일반 텍스트로 만든다(이름 등 개인 정보 없음).
 
 import { STATUS_META } from '../state/types';
-import type { Report } from './buildReport';
+import { groupByStatus, type Report, type ZoneRow } from './buildReport';
+
+const REASON_ONLY = { core: '위치는 맞혔지만 근거 확인이 필요함', review: '이름은 맞혔지만 역할 확인이 필요함' } as const;
+
+/** 상태마다 한 줄. 아직 확인하지 않은 것은 개수만 적는다. */
+function statusLines(rows: ZoneRow[], unit: string): string[] {
+  return groupByStatus(rows).map((g) => {
+    const m = STATUS_META[g.status];
+    const names = g.status === 'unchecked' ? '' : `: ${g.rows.map((z) => z.short).join(', ')}`;
+    return `  ${m.icon} ${m.label} ${g.rows.length}${unit}${names}`;
+  });
+}
 
 function fmtDate(ms: number): string {
   const d = new Date(ms);
@@ -14,28 +25,16 @@ export function reportToText(r: Report): string {
   L.push(`《순환계 방탈출: 수연쌤과 혈관 탐험》 학습 진단 보고서 — ${r.title}`);
   L.push(`작성: ${fmtDate(r.generatedAt)} · 탐험 시간 약 ${r.elapsedMinutes}분 · 재시작 ${r.restartCount}회`);
   L.push('');
-  L.push(`[핵심 10단계] 해결 ${r.core.solved}/${r.core.total}`);
-  L.push(
-    `  처음부터 정답 ${r.core['first-correct']} · 힌트 후 정답 ${r.core['hint-correct']} · 오답 후 해결 ${r.core['wrong-then-solved']} · 보충 학습 필요 ${r.core['needs-review']} · 미확인 ${r.core.unchecked}`,
-  );
-  for (const z of r.zones) {
-    const m = STATUS_META[z.status];
-    L.push(`  ${z.order}. ${z.name} — ${m.icon} ${m.label}${z.reasonOnly ? ' (위치는 맞혔지만 근거 확인이 필요함)' : ''}`);
-  }
-  L.push('');
-  L.push(`[복습 6개] 응답 ${r.review.answered}/${r.review.total} · 처음부터 정답 ${r.review.correctFirst}`);
-  for (const z of r.reviewRows) {
-    const m = STATUS_META[z.status];
-    L.push(`  ${z.name} — ${m.icon} ${m.label}`);
-  }
+  L.push(`[핵심 10단계] 해결 ${r.core.solved}/${r.core.total}`, ...statusLines(r.zones, '곳'));
+  L.push(`[복습 6개] 응답 ${r.review.answered}/${r.review.total}`, ...statusLines(r.reviewRows, '개'));
   L.push('');
   if (r.wrongItems.length === 0) {
     L.push('[틀렸던 문제] 없음');
   } else {
     L.push('[틀렸던 문제]');
     for (const it of r.wrongItems) {
-      L.push(`- ${it.label}`);
-      L.push(`  문제: ${it.prompt}`);
+      L.push(`- ${it.label}${it.reasonOnly ? ` (${REASON_ONLY[it.kind]})` : ''}`);
+      L.push(`  문제: ${it.prompt.split('\n').join('\n    ')}`);
       L.push(`  나의 첫 답: ${it.firstAnswerText} / ${it.firstReasonText}`);
       L.push(`  정답: ${it.correctAnswerText ? `${it.correctAnswerText} / ${it.correctReasonText}` : '(해결하면 공개됩니다)'}`);
       if (it.explanation) L.push(`  정답 설명: ${it.explanation}`);

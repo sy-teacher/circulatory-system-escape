@@ -7,8 +7,7 @@ import type { LocationDef, LocationProps } from '../types';
 import { PALETTE } from '../palette';
 import { BloodCells } from '../shared/BloodCells';
 import { ChamberGlimpse } from './vessels/ChamberGlimpse';
-import { laneFor, type V3 } from './vessels/common';
-import { FlowMarkers } from './vessels/FlowMarkers';
+import { laneFor, onWall, type V3 } from './vessels/common';
 import { Spots, type SpotDef } from './vessels/Spots';
 import { VesselWall } from './vessels/VesselWall';
 import { WallOpening } from './vessels/WallOpening';
@@ -16,11 +15,8 @@ import { WoundPlug } from './vessels/WoundPlug';
 import {
   VC_AHEAD_ANCHOR,
   VC_ALL_HOLES,
-  VC_FLOW_ANCHOR,
-  VC_FLOW_LABEL,
-  VC_FLOW_LINES,
-  VC_FLOW_RANGE,
   VC_MERGE_ANCHOR,
+  VC_MERGE_INDEX,
   VC_TRIBUTARIES,
   VC_WOUND,
   VC_WOUND_ANCHOR,
@@ -34,9 +30,8 @@ const WAVES = 1;
 const CELL_RANGE: [number, number] = [0, 1];
 
 const SPOTS: SpotDef[] = [
-  { anchor: 'vc-wound', position: VC_WOUND_ANCHOR, size: 0.6 },
-  { anchor: 'vc-merge', position: VC_MERGE_ANCHOR },
-  { anchor: 'vc-flow', position: VC_FLOW_ANCHOR },
+  { anchor: 'vc-wound', position: VC_WOUND_ANCHOR, size: 0.6, focus: { at: onWall(VENA_CAVA, VC_WOUND, 0.3), w: 1.3, h: 1.1 } },
+  { anchor: 'vc-merge', position: VC_MERGE_ANCHOR, focus: { at: onWall(VENA_CAVA, VC_TRIBUTARIES[VC_MERGE_INDEX].hole, 0.5), w: 2.6, h: 2.4 } },
   { anchor: 'vc-ahead', position: VC_AHEAD_ANCHOR },
 ];
 
@@ -105,17 +100,6 @@ function VenaCavaScene(props: LocationProps) {
         seed={13}
       />
       <WoundPlug layout={VENA_CAVA} t={VC_WOUND.t} angle={VC_WOUND.angle} playing={stepId === 'R4'} lowSpec={lowSpec} reduceMotion={reduceMotion} />
-      {stepId === 'S3' && (
-        <FlowMarkers
-          layout={VENA_CAVA}
-          range={VC_FLOW_RANGE}
-          lines={VC_FLOW_LINES}
-          speed={1.3}
-          labelAt={VC_FLOW_LABEL}
-          lowSpec={lowSpec}
-          reduceMotion={reduceMotion}
-        />
-      )}
       <ChamberGlimpse center={chamber.center} radius={chamber.radius} lowSpec={lowSpec} reduceMotion={reduceMotion} seed={7} />
       <Spots spots={SPOTS} props={props} />
     </group>
